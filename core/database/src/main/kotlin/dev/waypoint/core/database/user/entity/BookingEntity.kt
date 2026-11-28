@@ -27,4 +27,7 @@ data class BookingEntity(
     @ColumnInfo(name = "notify_changes") val notifyChanges: Boolean,
     @ColumnInfo(name = "notify_inbound") val notifyInbound: Boolean,
     @ColumnInfo(name = "notify_live") val notifyLive: Boolean,
+    /** v3: per-flight overrides for the leave-for-airport reminder (null = use settings). */
+    @ColumnInfo(name = "leave_buffer_min") val leaveBufferMinutes: Int? = null,
+    @ColumnInfo(name = "drive_min") val driveMinutes: Int? = null,
 )

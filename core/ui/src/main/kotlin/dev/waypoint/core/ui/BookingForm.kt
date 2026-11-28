@@ -28,6 +28,8 @@ data class BookingDraft(
     val seatType: SeatType = SeatType.UNKNOWN,
     val seatTypeSetByUser: Boolean = false,
     val notes: String = "",
+    val leaveBuffer: String = "",
+    val drive: String = "",
 ) {
     fun toBooking(flightId: Long, base: Booking? = null) = (base ?: Booking(flightId)).copy(
         flightId = flightId,
@@ -37,6 +39,8 @@ data class BookingDraft(
         seatType = seatType,
         seatTypeSource = if (seatTypeSetByUser) SeatTypeSource.USER else SeatTypeSource.INFERRED,
         notes = notes.trim().ifEmpty { null },
+        leaveBufferMinutes = leaveBuffer.toIntOrNull(),
+        driveMinutes = drive.toIntOrNull(),
     )
 
     companion object {
@@ -47,6 +51,8 @@ data class BookingDraft(
             seatType = b.seatType,
             seatTypeSetByUser = b.seatTypeSource == SeatTypeSource.USER,
             notes = b.notes.orEmpty(),
+            leaveBuffer = b.leaveBufferMinutes?.toString().orEmpty(),
+            drive = b.driveMinutes?.toString().orEmpty(),
         )
     }
 }
@@ -86,6 +92,26 @@ fun BookingForm(draft: BookingDraft, onChange: (BookingDraft) -> Unit, modifier:
             style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
             color = dev.waypoint.core.designsystem.theme.WaypointTheme.colors.textTertiary,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            OutlinedTextField(
+                value = draft.leaveBuffer,
+                onValueChange = { onChange(draft.copy(leaveBuffer = it.filter(Char::isDigit).take(3))) },
+                label = { Text("At airport (min)") },
+                placeholder = { Text("default") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = draft.drive,
+                onValueChange = { onChange(draft.copy(drive = it.filter(Char::isDigit).take(3))) },
+                label = { Text("Drive (min)") },
+                placeholder = { Text("default") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                modifier = Modifier.weight(1f),
+            )
+        }
         OutlinedTextField(
             value = draft.notes,
             onValueChange = { onChange(draft.copy(notes = it)) },

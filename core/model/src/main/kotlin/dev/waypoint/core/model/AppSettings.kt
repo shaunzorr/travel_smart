@@ -10,12 +10,25 @@ data class AppSettings(
     val use24HourClock: Boolean = false,
     val useMiles: Boolean = false,
     val hasApiKey: Boolean = false,
+    val reminders: ReminderSettings = ReminderSettings(),
 ) {
     companion object {
         /** AeroAPI Personal tier monthly free allowance. */
         const val DEFAULT_BUDGET_USD = 5.0
     }
 }
+
+data class ReminderSettings(
+    val checkIn: Boolean = true,
+    val leaveForAirport: Boolean = true,
+    val boardingSoon: Boolean = true,
+    val passport: Boolean = true,
+    /** Used when the airline isn't in the built-in table. */
+    val checkInHoursDefault: Int = 24,
+    /** How long before departure you want to be at the airport. */
+    val airportBufferMinutes: Int = 120,
+    val driveMinutes: Int = 30,
+)
 
 data class QuietHours(
     val enabled: Boolean = false,

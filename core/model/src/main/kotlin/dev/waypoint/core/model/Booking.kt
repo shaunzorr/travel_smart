@@ -19,6 +19,10 @@ data class Booking(
     val checkInOpensAt: Instant? = null,
     val notes: String? = null,
     val notifications: FlightNotificationPrefs = FlightNotificationPrefs(),
+    /** Overrides the default airport buffer for this flight (minutes before departure to be at the airport). */
+    val leaveBufferMinutes: Int? = null,
+    /** Overrides the default drive time to the airport for this flight. */
+    val driveMinutes: Int? = null,
 )
 
 data class FlightNotificationPrefs(

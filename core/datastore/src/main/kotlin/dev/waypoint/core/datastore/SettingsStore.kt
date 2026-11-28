@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import dev.waypoint.core.model.AppSettings
 import dev.waypoint.core.model.QuietHours
+import dev.waypoint.core.model.ReminderSettings
 import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -31,6 +32,13 @@ class SettingsStore @Inject constructor(
         val quietEnd = intPreferencesKey("quiet_end_min")
         val use24h = booleanPreferencesKey("use_24h")
         val useMiles = booleanPreferencesKey("use_miles")
+        val remCheckIn = booleanPreferencesKey("rem_check_in")
+        val remLeave = booleanPreferencesKey("rem_leave")
+        val remBoarding = booleanPreferencesKey("rem_boarding")
+        val remPassport = booleanPreferencesKey("rem_passport")
+        val checkInHours = intPreferencesKey("check_in_hours")
+        val bufferMin = intPreferencesKey("airport_buffer_min")
+        val driveMin = intPreferencesKey("drive_min")
     }
 
     val settings: Flow<AppSettings> = combine(
@@ -53,6 +61,17 @@ class SettingsStore @Inject constructor(
             ),
             use24HourClock = p[Keys.use24h] ?: d.use24HourClock,
             useMiles = p[Keys.useMiles] ?: d.useMiles,
+            reminders = d.reminders.let { r ->
+                ReminderSettings(
+                    checkIn = p[Keys.remCheckIn] ?: r.checkIn,
+                    leaveForAirport = p[Keys.remLeave] ?: r.leaveForAirport,
+                    boardingSoon = p[Keys.remBoarding] ?: r.boardingSoon,
+                    passport = p[Keys.remPassport] ?: r.passport,
+                    checkInHoursDefault = p[Keys.checkInHours] ?: r.checkInHoursDefault,
+                    airportBufferMinutes = p[Keys.bufferMin] ?: r.airportBufferMinutes,
+                    driveMinutes = p[Keys.driveMin] ?: r.driveMinutes,
+                )
+            },
         )
     }
 
@@ -68,6 +87,28 @@ class SettingsStore @Inject constructor(
     suspend fun setTurnaround(minutes: Int) {
         dataStore.edit { it[Keys.turnaround] = minutes.coerceIn(10, 240) }
     }
+    suspend fun setReminders(r: ReminderSettings) {
+        dataStore.edit {
+            it[Keys.remCheckIn] = r.checkIn
+            it[Keys.remLeave] = r.leaveForAirport
+            it[Keys.remBoarding] = r.boardingSoon
+            it[Keys.remPassport] = r.passport
+            it[Keys.checkInHours] = r.checkInHoursDefault.coerceIn(1, 168)
+            it[Keys.bufferMin] = r.airportBufferMinutes.coerceIn(0, 360)
+            it[Keys.driveMin] = r.driveMinutes.coerceIn(0, 360)
+        }
+    }
+
+    /** Flights already warned about passport expiry (warn once per flight). */
+    private val passportWarned = androidx.datastore.preferences.core.stringSetPreferencesKey("passport_warned")
+
+    suspend fun passportWarnedFlights(): Set<Long> =
+        dataStore.data.first()[passportWarned].orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
+
+    suspend fun markPassportWarned(flightId: Long) {
+        dataStore.edit { it[passportWarned] = it[passportWarned].orEmpty() + flightId.toString() }
+    }
+
     suspend fun setUseMiles(enabled: Boolean) {
         dataStore.edit { it[Keys.useMiles] = enabled }
     }

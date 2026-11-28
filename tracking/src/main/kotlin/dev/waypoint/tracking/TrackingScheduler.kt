@@ -39,6 +39,7 @@ class TrackingScheduler @Inject constructor(
     @ApplicationContext private val context: Context,
     private val cycle: PollCycle,
     private val clock: AppClock,
+    private val reminders: dev.waypoint.tracking.reminders.ReminderScheduler,
 ) {
     private val mutex = Mutex()
 
@@ -53,6 +54,8 @@ class TrackingScheduler @Inject constructor(
             .mapNotNull { p -> p.decision.at?.let { at -> if (p.decision.mode == PollMode.LIVE) at.coerceAtLeast(now.plus(WORKER_LIVE_FALLBACK)) else at } }
             .minOrNull()
         scheduleWork(workAt, now)
+
+        runCatching { reminders.apply() } // reminder times follow the latest estimates
 
         val live = plans.filter { it.wantsLiveService }
         val liveNow = live.any { p -> p.decision.at?.let { !it.isAfter(now.plus(p.decision.interval ?: Duration.ZERO)) } == true }

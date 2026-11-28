@@ -25,6 +25,10 @@ import dev.waypoint.core.model.FlightEventType.TERMINAL_CHANGE
 object NotificationChannels {
     const val LIVE = "live_tracking"
     const val CONNECTIONS = "tight_connections"
+    const val PASSPORT = "reminder_passport"
+    private const val GROUP_REMINDERS = "reminders"
+
+    fun reminderChannel(t: dev.waypoint.core.domain.reminders.ReminderType) = "reminder_" + t.name.lowercase()
     private const val GROUP_CHANGES = "flight_changes"
     private const val GROUP_AIRCRAFT = "aircraft"
 
@@ -63,10 +67,20 @@ object NotificationChannels {
             listOf(
                 NotificationChannelGroup(GROUP_CHANGES, "Flight changes"),
                 NotificationChannelGroup(GROUP_AIRCRAFT, "Your aircraft"),
+                NotificationChannelGroup(GROUP_REMINDERS, "Reminders"),
             ),
         )
         val channels = FlightEventType.entries.map { t ->
             NotificationChannel(idFor(t), label(t), importance(t)).apply { group = group(t) }
+        } + dev.waypoint.core.domain.reminders.ReminderType.entries.map { t ->
+            val label = when (t) {
+                dev.waypoint.core.domain.reminders.ReminderType.CHECK_IN -> "Check-in opens"
+                dev.waypoint.core.domain.reminders.ReminderType.LEAVE_FOR_AIRPORT -> "Leave for the airport"
+                dev.waypoint.core.domain.reminders.ReminderType.BOARDING_SOON -> "Boarding soon"
+            }
+            NotificationChannel(reminderChannel(t), label, NotificationManager.IMPORTANCE_HIGH).apply { group = GROUP_REMINDERS }
+        } + NotificationChannel(PASSPORT, "Passport expiry", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            group = GROUP_REMINDERS
         } + NotificationChannel(CONNECTIONS, "Tight connections", NotificationManager.IMPORTANCE_HIGH).apply {
             group = GROUP_CHANGES
         } + NotificationChannel(LIVE, "Live departure countdown", NotificationManager.IMPORTANCE_LOW).apply {

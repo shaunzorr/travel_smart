@@ -101,6 +101,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             BudgetSection(state, vm)
             HomeSection(state, vm)
             AlertsSection(state, vm)
+            RemindersSection(state, vm)
             SystemSection()
             Text(
                 "Waypoint has no server and no account. Flights, bookings and keys stay on this phone; " +
@@ -269,6 +270,30 @@ private fun AlertsSection(state: SettingsUiState, vm: SettingsViewModel) {
                 }) { Text("OK") }
             },
         ) { TimePicker(tp) }
+    }
+}
+
+@Composable
+private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
+    val r = state.settings.reminders
+    var buffer by remember(r.airportBufferMinutes) { mutableIntStateOf(r.airportBufferMinutes) }
+    var drive by remember(r.driveMinutes) { mutableIntStateOf(r.driveMinutes) }
+    var checkIn by remember(r.checkInHoursDefault) { mutableIntStateOf(r.checkInHoursDefault) }
+    SectionCard(title = "Reminders") {
+        SwitchRow("Check-in opens", r.checkIn) { vm.setReminders(r.copy(checkIn = it)) }
+        if (r.checkIn) {
+            Text("Default ${checkIn} h before departure (EK, SQ, CX, QR use 48 h)", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary)
+            Slider(value = checkIn.toFloat(), onValueChange = { checkIn = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(checkInHoursDefault = checkIn)) }, valueRange = 12f..72f, steps = 4)
+        }
+        SwitchRow("Leave for the airport", r.leaveForAirport) { vm.setReminders(r.copy(leaveForAirport = it)) }
+        if (r.leaveForAirport) {
+            Text("Be at the airport ${buffer} min before · ${drive} min drive", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary)
+            Slider(value = buffer.toFloat(), onValueChange = { buffer = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(airportBufferMinutes = buffer)) }, valueRange = 30f..240f, steps = 13)
+            Slider(value = drive.toFloat(), onValueChange = { drive = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(driveMinutes = drive)) }, valueRange = 0f..180f, steps = 35)
+            Text("Recalculates when your flight is delayed. Override per flight in its booking.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+        }
+        SwitchRow("Boarding soon (45 min before)", r.boardingSoon) { vm.setReminders(r.copy(boardingSoon = it)) }
+        SwitchRow("Passport < 6 months from travel", r.passport) { vm.setReminders(r.copy(passport = it)) }
     }
 }
 

@@ -47,5 +47,33 @@ class MigrationTest {
         db.close()
     }
 
-    private companion object { const val DB = "migration-test.db" }
+    @Test fun `v2 to v3 keeps bookings and adds empty leave overrides`() {
+        helper.createDatabase(DB3, 2).apply {
+            execSQL(
+                """INSERT INTO flights (id, airline_iata, flight_number, codeshares, local_departure_date, origin_iata,
+                   origin_time_zone, dest_iata, dest_time_zone, live_status, is_manual_entry, is_historical, created_at)
+                   VALUES (1, 'PR', '218', '', '2026-03-10', 'PER', 'Australia/Perth', 'MNL', 'Asia/Manila', 'SCHEDULED', 0, 0, 0)""",
+            )
+            execSQL("INSERT INTO bookings (flight_id, booking_reference, seat, cabin_class, seat_type, seat_type_source, notify_changes, notify_inbound, notify_live) VALUES (1, 'ABC123', '23A', 'ECONOMY', 'WINDOW', 'INFERRED', 1, 1, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB3, 3, true)
+        db.query("SELECT booking_reference, leave_buffer_min, drive_min FROM bookings WHERE flight_id = 1").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("ABC123")
+            assertThat(c.isNull(1)).isTrue()
+            assertThat(c.isNull(2)).isTrue()
+        }
+        db.close()
+    }
+
+    @Test fun `v1 straight to v3`() {
+        helper.createDatabase(DB13, 1).close()
+        helper.runMigrationsAndValidate(DB13, 3, true).close()
+    }
+
+    private companion object { const val DB = "migration-test.db"
+        const val DB3 = "migration-test-3.db"
+        const val DB13 = "migration-test-13.db"
+    }
 }

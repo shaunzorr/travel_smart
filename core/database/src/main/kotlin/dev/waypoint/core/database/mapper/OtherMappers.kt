@@ -27,6 +27,8 @@ fun BookingEntity.toModel() = Booking(
     checkInOpensAt = checkInOpensAt,
     notes = notes,
     notifications = FlightNotificationPrefs(notifyChanges, notifyInbound, notifyLive),
+    leaveBufferMinutes = leaveBufferMinutes,
+    driveMinutes = driveMinutes,
 )
 
 fun Booking.toEntity() = BookingEntity(
@@ -41,6 +43,8 @@ fun Booking.toEntity() = BookingEntity(
     notifyChanges = notifications.changes,
     notifyInbound = notifications.inboundWarnings,
     notifyLive = notifications.liveNotification,
+    leaveBufferMinutes = leaveBufferMinutes,
+    driveMinutes = driveMinutes,
 )
 
 fun EventEntity.toModel() = FlightEvent(id, flightId, type, occurredAt, oldValue, newValue, message, notified)

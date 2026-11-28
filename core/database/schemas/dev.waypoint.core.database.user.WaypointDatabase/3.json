@@ -1,0 +1,893 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "fe2fa774fe7bcf066ac7d7edbb4c1d76",
+    "entities": [
+      {
+        "tableName": "trips",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "flights",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `trip_id` INTEGER, `airline_iata` TEXT, `airline_icao` TEXT, `flight_number` TEXT, `operating_ident` TEXT, `codeshares` TEXT NOT NULL, `local_departure_date` TEXT NOT NULL, `provider_id` TEXT, `provider_flight_id` TEXT, `baseline_departure` INTEGER, `baseline_arrival` INTEGER, `baseline_inbound_delay_min` INTEGER, `last_polled_at` INTEGER, `catch_up_polled_at` INTEGER, `is_manual_entry` INTEGER NOT NULL, `is_historical` INTEGER NOT NULL DEFAULT 0, `created_at` INTEGER NOT NULL, `origin_iata` TEXT, `origin_icao` TEXT, `origin_name` TEXT, `origin_city` TEXT, `origin_time_zone` TEXT NOT NULL, `dest_iata` TEXT, `dest_icao` TEXT, `dest_name` TEXT, `dest_city` TEXT, `dest_time_zone` TEXT NOT NULL, `live_status` TEXT NOT NULL, `live_dep_scheduled` INTEGER, `live_dep_estimated` INTEGER, `live_dep_actual` INTEGER, `live_arr_scheduled` INTEGER, `live_arr_estimated` INTEGER, `live_arr_actual` INTEGER, `live_actual_takeoff` INTEGER, `live_actual_landing` INTEGER, `live_dep_terminal` TEXT, `live_dep_gate` TEXT, `live_arr_terminal` TEXT, `live_arr_gate` TEXT, `live_baggage_belt` TEXT, `live_aircraft_type` TEXT, `live_registration` TEXT, `live_diverted_to` TEXT, `live_inbound_ident` TEXT, `live_inbound_provider_flight_id` TEXT, `live_inbound_origin_code` TEXT, `live_inbound_origin_city` TEXT, `live_inbound_status` TEXT, `live_inbound_dep_scheduled` INTEGER, `live_inbound_dep_estimated` INTEGER, `live_inbound_dep_actual` INTEGER, `live_inbound_arr_scheduled` INTEGER, `live_inbound_arr_estimated` INTEGER, `live_inbound_arr_actual` INTEGER, FOREIGN KEY(`trip_id`) REFERENCES `trips`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tripId",
+            "columnName": "trip_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "airlineIata",
+            "columnName": "airline_iata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "airlineIcao",
+            "columnName": "airline_icao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "flightNumber",
+            "columnName": "flight_number",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "operatingIdent",
+            "columnName": "operating_ident",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "codeshares",
+            "columnName": "codeshares",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "localDepartureDate",
+            "columnName": "local_departure_date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "providerId",
+            "columnName": "provider_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "providerFlightId",
+            "columnName": "provider_flight_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "baselineDeparture",
+            "columnName": "baseline_departure",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "baselineArrival",
+            "columnName": "baseline_arrival",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "baselineInboundDelayMinutes",
+            "columnName": "baseline_inbound_delay_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastPolledAt",
+            "columnName": "last_polled_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "catchUpPolledAt",
+            "columnName": "catch_up_polled_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isManualEntry",
+            "columnName": "is_manual_entry",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isHistorical",
+            "columnName": "is_historical",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "origin.iata",
+            "columnName": "origin_iata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origin.icao",
+            "columnName": "origin_icao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origin.name",
+            "columnName": "origin_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origin.city",
+            "columnName": "origin_city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "origin.timeZone",
+            "columnName": "origin_time_zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destination.iata",
+            "columnName": "dest_iata",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "destination.icao",
+            "columnName": "dest_icao",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "destination.name",
+            "columnName": "dest_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "destination.city",
+            "columnName": "dest_city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "destination.timeZone",
+            "columnName": "dest_time_zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "live.status",
+            "columnName": "live_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "live.depScheduled",
+            "columnName": "live_dep_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depEstimated",
+            "columnName": "live_dep_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depActual",
+            "columnName": "live_dep_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrScheduled",
+            "columnName": "live_arr_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrEstimated",
+            "columnName": "live_arr_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrActual",
+            "columnName": "live_arr_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.actualTakeoff",
+            "columnName": "live_actual_takeoff",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.actualLanding",
+            "columnName": "live_actual_landing",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depTerminal",
+            "columnName": "live_dep_terminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.depGate",
+            "columnName": "live_dep_gate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.arrTerminal",
+            "columnName": "live_arr_terminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.arrGate",
+            "columnName": "live_arr_gate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.baggageBelt",
+            "columnName": "live_baggage_belt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.aircraftType",
+            "columnName": "live_aircraft_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.registration",
+            "columnName": "live_registration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.divertedTo",
+            "columnName": "live_diverted_to",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.ident",
+            "columnName": "live_inbound_ident",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.providerFlightId",
+            "columnName": "live_inbound_provider_flight_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.originCode",
+            "columnName": "live_inbound_origin_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.originCity",
+            "columnName": "live_inbound_origin_city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.status",
+            "columnName": "live_inbound_status",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.depScheduled",
+            "columnName": "live_inbound_dep_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.depEstimated",
+            "columnName": "live_inbound_dep_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.depActual",
+            "columnName": "live_inbound_dep_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrScheduled",
+            "columnName": "live_inbound_arr_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrEstimated",
+            "columnName": "live_inbound_arr_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrActual",
+            "columnName": "live_inbound_arr_actual",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_flights_trip_id",
+            "unique": false,
+            "columnNames": [
+              "trip_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flights_trip_id` ON `${TABLE_NAME}` (`trip_id`)"
+          },
+          {
+            "name": "index_flights_live_dep_scheduled",
+            "unique": false,
+            "columnNames": [
+              "live_dep_scheduled"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flights_live_dep_scheduled` ON `${TABLE_NAME}` (`live_dep_scheduled`)"
+          },
+          {
+            "name": "index_flights_provider_flight_id",
+            "unique": false,
+            "columnNames": [
+              "provider_flight_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flights_provider_flight_id` ON `${TABLE_NAME}` (`provider_flight_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "trips",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "trip_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "bookings",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`flight_id` INTEGER NOT NULL, `booking_reference` TEXT, `seat` TEXT, `cabin_class` TEXT NOT NULL, `seat_type` TEXT NOT NULL, `seat_type_source` TEXT NOT NULL, `check_in_opens_at` INTEGER, `notes` TEXT, `notify_changes` INTEGER NOT NULL, `notify_inbound` INTEGER NOT NULL, `notify_live` INTEGER NOT NULL, `leave_buffer_min` INTEGER, `drive_min` INTEGER, PRIMARY KEY(`flight_id`), FOREIGN KEY(`flight_id`) REFERENCES `flights`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "flightId",
+            "columnName": "flight_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bookingReference",
+            "columnName": "booking_reference",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "seat",
+            "columnName": "seat",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "cabinClass",
+            "columnName": "cabin_class",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seatType",
+            "columnName": "seat_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seatTypeSource",
+            "columnName": "seat_type_source",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "checkInOpensAt",
+            "columnName": "check_in_opens_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "notes",
+            "columnName": "notes",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "notifyChanges",
+            "columnName": "notify_changes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyInbound",
+            "columnName": "notify_inbound",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notifyLive",
+            "columnName": "notify_live",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "leaveBufferMinutes",
+            "columnName": "leave_buffer_min",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "driveMinutes",
+            "columnName": "drive_min",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "flight_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "flights",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "flight_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "flight_snapshots",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `flight_id` INTEGER NOT NULL, `polled_at` INTEGER NOT NULL, `provider_id` TEXT NOT NULL, `flight_label` TEXT NOT NULL, `origin_zone` TEXT NOT NULL, `destination_zone` TEXT NOT NULL, `live_status` TEXT NOT NULL, `live_dep_scheduled` INTEGER, `live_dep_estimated` INTEGER, `live_dep_actual` INTEGER, `live_arr_scheduled` INTEGER, `live_arr_estimated` INTEGER, `live_arr_actual` INTEGER, `live_actual_takeoff` INTEGER, `live_actual_landing` INTEGER, `live_dep_terminal` TEXT, `live_dep_gate` TEXT, `live_arr_terminal` TEXT, `live_arr_gate` TEXT, `live_baggage_belt` TEXT, `live_aircraft_type` TEXT, `live_registration` TEXT, `live_diverted_to` TEXT, `live_inbound_ident` TEXT, `live_inbound_provider_flight_id` TEXT, `live_inbound_origin_code` TEXT, `live_inbound_origin_city` TEXT, `live_inbound_status` TEXT, `live_inbound_dep_scheduled` INTEGER, `live_inbound_dep_estimated` INTEGER, `live_inbound_dep_actual` INTEGER, `live_inbound_arr_scheduled` INTEGER, `live_inbound_arr_estimated` INTEGER, `live_inbound_arr_actual` INTEGER, FOREIGN KEY(`flight_id`) REFERENCES `flights`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flightId",
+            "columnName": "flight_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "polledAt",
+            "columnName": "polled_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "providerId",
+            "columnName": "provider_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flightLabel",
+            "columnName": "flight_label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "originZone",
+            "columnName": "origin_zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destinationZone",
+            "columnName": "destination_zone",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "live.status",
+            "columnName": "live_status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "live.depScheduled",
+            "columnName": "live_dep_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depEstimated",
+            "columnName": "live_dep_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depActual",
+            "columnName": "live_dep_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrScheduled",
+            "columnName": "live_arr_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrEstimated",
+            "columnName": "live_arr_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.arrActual",
+            "columnName": "live_arr_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.actualTakeoff",
+            "columnName": "live_actual_takeoff",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.actualLanding",
+            "columnName": "live_actual_landing",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.depTerminal",
+            "columnName": "live_dep_terminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.depGate",
+            "columnName": "live_dep_gate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.arrTerminal",
+            "columnName": "live_arr_terminal",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.arrGate",
+            "columnName": "live_arr_gate",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.baggageBelt",
+            "columnName": "live_baggage_belt",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.aircraftType",
+            "columnName": "live_aircraft_type",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.registration",
+            "columnName": "live_registration",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.divertedTo",
+            "columnName": "live_diverted_to",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.ident",
+            "columnName": "live_inbound_ident",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.providerFlightId",
+            "columnName": "live_inbound_provider_flight_id",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.originCode",
+            "columnName": "live_inbound_origin_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.originCity",
+            "columnName": "live_inbound_origin_city",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.status",
+            "columnName": "live_inbound_status",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "live.inbound.depScheduled",
+            "columnName": "live_inbound_dep_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.depEstimated",
+            "columnName": "live_inbound_dep_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.depActual",
+            "columnName": "live_inbound_dep_actual",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrScheduled",
+            "columnName": "live_inbound_arr_scheduled",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrEstimated",
+            "columnName": "live_inbound_arr_estimated",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "live.inbound.arrActual",
+            "columnName": "live_inbound_arr_actual",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_flight_snapshots_flight_id_polled_at",
+            "unique": false,
+            "columnNames": [
+              "flight_id",
+              "polled_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flight_snapshots_flight_id_polled_at` ON `${TABLE_NAME}` (`flight_id`, `polled_at`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "flights",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "flight_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "flight_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `flight_id` INTEGER NOT NULL, `type` TEXT NOT NULL, `occurred_at` INTEGER NOT NULL, `old_value` TEXT, `new_value` TEXT, `message` TEXT NOT NULL, `notified` INTEGER NOT NULL, FOREIGN KEY(`flight_id`) REFERENCES `flights`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flightId",
+            "columnName": "flight_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "occurredAt",
+            "columnName": "occurred_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "oldValue",
+            "columnName": "old_value",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "newValue",
+            "columnName": "new_value",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "message",
+            "columnName": "message",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notified",
+            "columnName": "notified",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_flight_events_flight_id_occurred_at",
+            "unique": false,
+            "columnNames": [
+              "flight_id",
+              "occurred_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flight_events_flight_id_occurred_at` ON `${TABLE_NAME}` (`flight_id`, `occurred_at`)"
+          },
+          {
+            "name": "index_flight_events_notified",
+            "unique": false,
+            "columnNames": [
+              "notified"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_flight_events_notified` ON `${TABLE_NAME}` (`notified`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "flights",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "flight_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "api_call_logs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timestamp` INTEGER NOT NULL, `provider` TEXT NOT NULL, `endpoint` TEXT NOT NULL, `result_sets` INTEGER NOT NULL, `estimated_cost_usd` REAL NOT NULL, `http_status` INTEGER, `success` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "timestamp",
+            "columnName": "timestamp",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "provider",
+            "columnName": "provider",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endpoint",
+            "columnName": "endpoint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resultSets",
+            "columnName": "result_sets",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "estimatedCostUsd",
+            "columnName": "estimated_cost_usd",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "httpStatus",
+            "columnName": "http_status",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "success",
+            "columnName": "success",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_api_call_logs_timestamp",
+            "unique": false,
+            "columnNames": [
+              "timestamp"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_api_call_logs_timestamp` ON `${TABLE_NAME}` (`timestamp`)"
+          }
+        ]
+      },
+      {
+        "tableName": "profile",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER NOT NULL, `home_airport_code` TEXT, `home_time_zone` TEXT, `passport_expiry` TEXT, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "homeAirportCode",
+            "columnName": "home_airport_code",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "homeTimeZone",
+            "columnName": "home_time_zone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "passportExpiry",
+            "columnName": "passport_expiry",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'fe2fa774fe7bcf066ac7d7edbb4c1d76')"
+    ]
+  }
+}
