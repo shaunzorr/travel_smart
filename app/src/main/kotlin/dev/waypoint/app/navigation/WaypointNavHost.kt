@@ -60,8 +60,8 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             onOpenRecap = { nav.navigate(RecapDestination(it)) },
         )
         addFlightScreen(
-            onDone = { id ->
-                nav.navigate(FlightDetailDestination(id)) { popUpTo(HomeDestination) }
+            onDone = { id, notice ->
+                nav.navigate(FlightDetailDestination(id, notice)) { popUpTo(HomeDestination) }
             },
             onBack = { nav.popBackStack() },
             onOpenSettings = { nav.navigate(SettingsDestination) },
@@ -80,7 +80,7 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
                     ),
                 ) { popUpTo(HomeDestination) }
             },
-            onAdded = { id -> nav.navigate(FlightDetailDestination(id)) { popUpTo(HomeDestination) } },
+            onAdded = { id, notice -> nav.navigate(FlightDetailDestination(id, notice)) { popUpTo(HomeDestination) } },
         )
         settingsScreen(onBack = { nav.popBackStack() })
     }

@@ -56,6 +56,8 @@ data class AddFlightUiState(
     val saving: Boolean = false,
     val use24Hour: Boolean = false,
     val savedFlightId: Long? = null,
+    /** Set when the save matched a flight already in the app (blanks filled instead). */
+    val savedNotice: String? = null,
     /** Past date and outside the cheap lookup window → history lookup must be confirmed. */
     val historyLookupCostUsd: Double = 0.0,
     val confirmHistoryLookup: Boolean = false,
@@ -169,7 +171,7 @@ class AddFlightViewModel @Inject constructor(
             _state.update { it.copy(saving = true) }
             // Booking ref applies to every leg; seat is leg-specific so it's left for per-leg editing.
             val shared = s.booking.copy(seat = "")
-            val ids = chain.map { flights.addFromCandidate(it, s.date, shared.toBooking(0)) }
+            val ids = chain.map { flights.addFromCandidate(it, s.date, shared.toBooking(0)).flightId }
             val name = dev.waypoint.core.domain.trips.LegChains.tripName(chain, chain.first().ident.display, { it.origin.code }, { it.destination.code })
             val tripId = trips.createAndAssign(name, ids.first())
             ids.drop(1).forEach { trips.assign(it, tripId) }
@@ -203,7 +205,7 @@ class AddFlightViewModel @Inject constructor(
         if (s.saving) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
-            val id = when (s.step) {
+            val result = when (s.step) {
                 AddStep.DETAILS -> {
                     val c = s.selected ?: return@launch
                     flights.addFromCandidate(c, s.date, s.booking.toBooking(0))
@@ -214,7 +216,7 @@ class AddFlightViewModel @Inject constructor(
                 }
                 else -> return@launch
             }
-            _state.update { it.copy(saving = false, savedFlightId = id) }
+            _state.update { it.copy(saving = false, savedFlightId = result.flightId, savedNotice = result.notice) }
         }
     }
 
@@ -224,12 +226,12 @@ class AddFlightViewModel @Inject constructor(
         if (s.saving || !s.isPast) return
         viewModelScope.launch {
             _state.update { it.copy(saving = true) }
-            val id = savePast(s)
+            val result = savePast(s)
             _state.update {
-                if (id == null) it.copy(saving = false)
+                if (result == null) it.copy(saving = false)
                 else it.copy(
                     saving = false,
-                    lastSavedLabel = (s.manual.flightNumber.ifBlank { null } ?: "${s.manual.origin?.code}–${s.manual.destination?.code}") + " on " + s.date,
+                    lastSavedLabel = result.notice ?: ((s.manual.flightNumber.ifBlank { null } ?: "${s.manual.origin?.code}–${s.manual.destination?.code}") + " on " + s.date),
                     manual = ManualForm(origin = s.manual.destination, timesKnown = s.manual.timesKnown),
                     booking = BookingDraft(),
                     error = null,
@@ -238,9 +240,9 @@ class AddFlightViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveManual(s: AddFlightUiState): Long? = if (s.isPast) savePast(s) else saveUpcoming(s)
+    private suspend fun saveManual(s: AddFlightUiState): dev.waypoint.core.data.repository.AddResult? = if (s.isPast) savePast(s) else saveUpcoming(s)
 
-    private suspend fun savePast(s: AddFlightUiState): Long? {
+    private suspend fun savePast(s: AddFlightUiState): dev.waypoint.core.data.repository.AddResult? {
         val m = s.manual
         val origin = m.origin
         val dest = m.destination
@@ -279,7 +281,7 @@ class AddFlightViewModel @Inject constructor(
         )
     }
 
-    private suspend fun saveUpcoming(s: AddFlightUiState): Long? {
+    private suspend fun saveUpcoming(s: AddFlightUiState): dev.waypoint.core.data.repository.AddResult? {
         val m = s.manual
         val ident = FlightIdentParser.parse(m.flightNumber)
         val origin = m.origin

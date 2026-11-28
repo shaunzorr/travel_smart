@@ -20,6 +20,6 @@ data class AddFlightDestination(
     val cabin: String? = null,
 )
 
-fun NavGraphBuilder.addFlightScreen(onDone: (Long) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit) {
+fun NavGraphBuilder.addFlightScreen(onDone: (Long, String?) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit) {
     composable<AddFlightDestination> { AddFlightRoute(onDone = onDone, onBack = onBack, onOpenSettings = onOpenSettings, onScan = onScan) }
 }

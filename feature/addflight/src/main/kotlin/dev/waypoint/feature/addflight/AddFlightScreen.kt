@@ -66,10 +66,10 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun AddFlightRoute(onDone: (Long) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit, viewModel: AddFlightViewModel = hiltViewModel()) {
+internal fun AddFlightRoute(onDone: (Long, String?) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit, viewModel: AddFlightViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
-    LaunchedEffect(state.savedFlightId) { state.savedFlightId?.let { haptics.confirm(); onDone(it) } }
+    LaunchedEffect(state.savedFlightId) { state.savedFlightId?.let { haptics.confirm(); onDone(it, state.savedNotice) } }
     BackHandler { if (!viewModel.back()) onBack() }
     AddFlightScreen(state, viewModel, onBack = { if (!viewModel.back()) onBack() }, onOpenSettings = onOpenSettings, onScan = onScan)
 }

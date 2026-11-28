@@ -10,7 +10,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object HomeDestination
 
-@Serializable data class FlightDetailDestination(val flightId: Long)
+/** [notice] is shown once on arrival, e.g. "Already had PR224 — added seat 45J". */
+@Serializable data class FlightDetailDestination(val flightId: Long, val notice: String? = null)
 
 @Serializable data object LogbookDestination
 
@@ -30,6 +31,7 @@ fun NavGraphBuilder.flightsScreens(
         LogbookRoute(onBack = onBack, onOpenFlight = onOpenFlight, onAddPast = onAddPastFlight)
     }
     composable<FlightDetailDestination> { entry ->
-        FlightDetailRoute(flightId = entry.toRoute<FlightDetailDestination>().flightId, onBack = onBack)
+        val dest = entry.toRoute<FlightDetailDestination>()
+        FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack)
     }
 }

@@ -136,6 +136,9 @@ class FlightDetailViewModel @AssistedInject constructor(
 
     fun messageShown() { _messages.value = null }
 
+    private var noticeShown = false
+    fun showNotice(text: String) { if (!noticeShown) { noticeShown = true; _messages.value = text } }
+
     fun shareText(): String? = state.value.item?.flight?.let { ShareText.build(it, state.value.use24Hour) }
 
     fun assignTrip(tripId: Long?) = viewModelScope.launch { tripRepo.assign(flightId, tripId) }

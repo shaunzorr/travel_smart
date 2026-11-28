@@ -12,6 +12,9 @@ import dev.waypoint.core.database.user.dao.EventDao
 import dev.waypoint.core.database.user.dao.FlightDao
 import dev.waypoint.core.domain.ident.FlightIdentParser
 import dev.waypoint.core.domain.seat.SeatTypeInference
+import dev.waypoint.core.domain.booking.BookingFill
+import dev.waypoint.core.domain.booking.BookingMerge
+import dev.waypoint.core.domain.booking.FlightMatch
 import dev.waypoint.core.model.Booking
 import dev.waypoint.core.model.SeatType
 import dev.waypoint.core.model.SeatTypeSource
@@ -80,7 +83,26 @@ class FlightRepository @Inject constructor(
             .sortedByDescending { it.flight.live.departure.best ?: it.flight.localDepartureDate.atStartOfDay(it.flight.origin.timeZone).toInstant() }
     }
 
-    suspend fun addFromCandidate(candidate: FlightCandidate, localDate: LocalDate, booking: Booking?): Long {
+    /** The flight the user already has for this designator/date (and airports when given). */
+    suspend fun findExisting(designator: String, localDate: LocalDate, origin: String? = null, destination: String? = null): Flight? =
+        flightDao.getAll().map { it.toModel() }.firstOrNull { FlightMatch.matches(it, designator, localDate, origin, destination) }
+
+    /** Fills blanks on an existing flight's booking (never overwrites). */
+    suspend fun fillBlanks(flightId: Long, incoming: Booking): BookingFill {
+        val existing = bookingDao.get(flightId)?.toModel()
+        val fill = BookingMerge.fillBlanks(existing, incoming.copy(flightId = flightId))
+        if (fill.changed) saveBooking(fill.booking.copy(flightId = flightId))
+        return fill
+    }
+
+    private suspend fun mergeIfExisting(designator: String?, localDate: LocalDate, origin: String?, destination: String?, booking: Booking?): AddResult? {
+        val existing = designator?.let { findExisting(it, localDate, origin, destination) } ?: return null
+        val fill = booking?.let { fillBlanks(existing.id, it) }
+        return AddResult(existing.id, existed = true, filled = fill?.filled.orEmpty(), label = existing.label)
+    }
+
+    suspend fun addFromCandidate(candidate: FlightCandidate, localDate: LocalDate, booking: Booking?): AddResult {
+        mergeIfExisting(candidate.ident.display, localDate, candidate.origin.code, candidate.destination.code, booking)?.let { return it }
         // A lookup for a flight that has already arrived is a logbook entry, not something to track.
         val alreadyFlown = candidate.live.hasLanded || candidate.live.arrival.best?.isBefore(clock.now()) == true
         val flight = Flight(
@@ -98,11 +120,12 @@ class FlightRepository @Inject constructor(
             catchUpPolledAt = if (alreadyFlown) clock.now() else null,
             createdAt = clock.now(),
         )
-        return insert(flight, booking)
+        return AddResult(insert(flight, booking), existed = false, label = flight.label)
     }
 
     /** Logs a past flight for stats. Never polled, costs nothing. */
-    suspend fun addPast(input: PastFlightInput, booking: Booking?): Long {
+    suspend fun addPast(input: PastFlightInput, booking: Booking?): AddResult {
+        mergeIfExisting(input.ident?.display, input.localDate, input.origin.code, input.destination.code, booking)?.let { return it }
         val live = dev.waypoint.core.model.FlightLiveData(
             status = dev.waypoint.core.model.FlightStatus.ARRIVED,
             departure = dev.waypoint.core.model.EventTimes(input.scheduledDeparture, actual = input.actualDeparture),
@@ -120,10 +143,11 @@ class FlightRepository @Inject constructor(
             isHistorical = true,
             createdAt = clock.now(),
         )
-        return insert(flight, booking)
+        return AddResult(insert(flight, booking), existed = false, label = flight.label)
     }
 
-    suspend fun addManual(input: ManualFlightInput, booking: Booking?): Long {
+    suspend fun addManual(input: ManualFlightInput, booking: Booking?): AddResult {
+        mergeIfExisting(input.ident.display, input.localDate, input.origin.code, input.destination.code, booking)?.let { return it }
         val live = dev.waypoint.core.model.FlightLiveData(
             status = dev.waypoint.core.model.FlightStatus.SCHEDULED,
             departure = dev.waypoint.core.model.EventTimes(input.scheduledDeparture),
@@ -139,7 +163,7 @@ class FlightRepository @Inject constructor(
             isManualEntry = true,
             createdAt = clock.now(),
         )
-        return insert(flight, booking)
+        return AddResult(insert(flight, booking), existed = false, label = flight.label)
     }
 
     private suspend fun insert(flight: Flight, booking: Booking?): Long {
@@ -176,6 +200,13 @@ class FlightRepository @Inject constructor(
         val cutoff = clock.now().minus(dev.waypoint.core.domain.polling.PollingTable.BELT_POLL_WINDOW).toEpochMilli()
         return flightDao.getTrackable(cutoff).map { FlightWithBooking(it.toModel(), bookingDao.get(it.id)?.toModel()) }
     }
+}
+
+/** Outcome of adding a flight: a new one, or an existing one whose blanks were filled. */
+data class AddResult(val flightId: Long, val existed: Boolean, val filled: List<String> = emptyList(), val label: String = "") {
+    /** User-facing note when nothing new was created, e.g. "Already had PR224 — added seat 45J". */
+    val notice: String? get() = if (!existed) null else
+        "Already had $label" + if (filled.isEmpty()) " — nothing new to add" else " — added ${filled.joinToString(", ")}"
 }
 
 /** A past flight typed in by hand. Times are optional; stats estimate duration from distance when missing. */

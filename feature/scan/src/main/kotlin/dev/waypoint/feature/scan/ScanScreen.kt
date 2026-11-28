@@ -67,12 +67,14 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ScanRoute(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit, onAdded: (Long) -> Unit, vm: ScanViewModel = hiltViewModel()) {
+internal fun ScanRoute(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit, onAdded: (Long, String?) -> Unit, vm: ScanViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     LaunchedEffect(state.pass) { if (state.pass != null) haptics.confirm() }
-    LaunchedEffect(state.addedFlightId) { state.addedFlightId?.let(onAdded) }
-    ScanScreen(state, vm, onBack, onLeg)
+    LaunchedEffect(state.addedFlightId) { state.addedFlightId?.let { onAdded(it, null) } }
+    LaunchedEffect(state.openExisting) { state.openExisting?.let { (id, note) -> vm.navigated(); onAdded(id, note) } }
+    LaunchedEffect(state.proceedWith) { state.proceedWith?.let { leg -> vm.navigated(); onLeg(leg) } }
+    ScanScreen(state, vm, onBack, vm::chooseLeg)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

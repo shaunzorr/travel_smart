@@ -77,6 +77,7 @@ import java.time.Duration
 internal fun FlightDetailRoute(
     flightId: Long,
     onBack: () -> Unit,
+    notice: String? = null,
     viewModel: FlightDetailViewModel = hiltViewModel<FlightDetailViewModel, FlightDetailViewModel.Factory>(
         key = "flight-$flightId",
         creationCallback = { it.create(flightId) },
@@ -84,6 +85,7 @@ internal fun FlightDetailRoute(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val message by viewModel.messages.collectAsStateWithLifecycle()
+    LaunchedEffect(notice) { notice?.let(viewModel::showNotice) }
     LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
     FlightDetailScreen(
         state = state,
