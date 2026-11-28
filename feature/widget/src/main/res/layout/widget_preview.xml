@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static preview for the widget picker (Android 12+). Mirrors the real layout with sample data. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/widget_bg" android:orientation="vertical" android:padding="14dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <TextView android:layout_width="26dp" android:layout_height="26dp" android:background="@drawable/widget_badge" android:gravity="center" android:text="PR" android:textColor="#FFFFFFFF" android:textSize="11sp" android:textStyle="bold" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:layout_weight="1" android:text="PR218" android:textColor="#FFE6EAF0" android:textSize="14sp" android:textStyle="bold" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/widget_pill" android:paddingHorizontal="8dp" android:paddingVertical="2dp" android:text="On time" android:textColor="#FF39D98A" android:textSize="11sp" />
+    </LinearLayout>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:text="PER  ✈  MNL" android:textColor="#FFFFFFFF" android:textSize="24sp" android:textStyle="bold" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="11:55 PM → 5:20 AM" android:textColor="#FF97A2B0" android:textSize="12sp" />
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:text="2:13:45" android:textColor="#FF6AA8FF" android:textSize="26sp" android:textStyle="bold" />
+</LinearLayout>
