@@ -21,6 +21,9 @@ interface FlightDao {
     @Query("SELECT * FROM flights WHERE id = :id")
     suspend fun get(id: Long): FlightEntity?
 
+    @Query("SELECT * FROM flights")
+    suspend fun getAll(): List<FlightEntity>
+
     /** Flights that may still need polling: not cancelled and not fully caught up after landing. */
     @Query(
         """SELECT * FROM flights

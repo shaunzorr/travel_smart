@@ -11,6 +11,9 @@ interface TripDao {
     @Query("SELECT * FROM trips ORDER BY id DESC")
     fun observeAll(): Flow<List<TripEntity>>
 
+    @Query("SELECT * FROM trips")
+    suspend fun getAll(): List<TripEntity>
+
     @Insert suspend fun insert(trip: TripEntity): Long
 
     @Query("UPDATE trips SET name = :name WHERE id = :id")

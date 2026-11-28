@@ -102,6 +102,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             HomeSection(state, vm)
             AlertsSection(state, vm)
             RemindersSection(state, vm)
+            BackupSection()
             SystemSection()
             Text(
                 "Waypoint has no server and no account. Flights, bookings and keys stay on this phone; " +
