@@ -1,0 +1,105 @@
+package dev.waypoint.feature.flights.detail
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.waypoint.core.data.repository.FlightRepository
+import dev.waypoint.core.data.repository.ReferenceRepository
+import dev.waypoint.core.data.repository.SettingsRepository
+import dev.waypoint.core.data.tracking.RefreshOutcome
+import dev.waypoint.core.data.tracking.SkipReason
+import dev.waypoint.core.data.tracking.TrackingController
+import dev.waypoint.core.model.AircraftType
+import dev.waypoint.core.model.Booking
+import dev.waypoint.core.model.FlightEvent
+import dev.waypoint.core.model.FlightWithBooking
+import dev.waypoint.core.ui.userMessage
+import java.time.ZoneId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class FlightDetailUiState(
+    val loading: Boolean = true,
+    val item: FlightWithBooking? = null,
+    val events: List<FlightEvent> = emptyList(),
+    val aircraft: AircraftType? = null,
+    val use24Hour: Boolean = false,
+    val homeZone: ZoneId? = null,
+    val refreshing: Boolean = false,
+    val deleted: Boolean = false,
+)
+
+@HiltViewModel(assistedFactory = FlightDetailViewModel.Factory::class)
+class FlightDetailViewModel @AssistedInject constructor(
+    @Assisted private val flightId: Long,
+    private val flights: FlightRepository,
+    private val reference: ReferenceRepository,
+    settings: SettingsRepository,
+    private val tracking: TrackingController,
+) : ViewModel() {
+
+    @AssistedFactory
+    interface Factory { fun create(flightId: Long): FlightDetailViewModel }
+
+    private val refreshing = MutableStateFlow(false)
+    private val deleted = MutableStateFlow(false)
+    private val _messages = MutableStateFlow<String?>(null)
+    val messages: StateFlow<String?> = _messages.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val aircraft = flights.observeFlight(flightId)
+        .map { it?.flight?.live?.aircraftType }
+        .distinctUntilChanged()
+        .flatMapLatest { code -> flowOf(reference.aircraftType(code)) }
+
+    val state: StateFlow<FlightDetailUiState> = combine(
+        flights.observeFlight(flightId),
+        flights.observeEvents(flightId),
+        aircraft,
+        combine(settings.settings, settings.profile) { s, p -> s to p },
+        combine(refreshing, deleted) { r, d -> r to d },
+    ) { item, events, type, (s, p), (r, d) ->
+        FlightDetailUiState(false, item, events, type, s.use24HourClock, p.homeTimeZone, r, d)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
+
+    fun refresh() {
+        if (refreshing.value) return
+        viewModelScope.launch {
+            refreshing.value = true
+            _messages.value = when (val r = tracking.refresh(flightId)) {
+                is RefreshOutcome.Updated -> if (r.newEvents == 0) "Up to date" else null
+                is RefreshOutcome.Failed -> r.error.userMessage()
+                is RefreshOutcome.Skipped -> when (r.reason) {
+                    SkipReason.TOO_SOON -> "Just updated — try again in a minute"
+                    SkipReason.BUDGET_EXHAUSTED -> "Monthly API budget used up"
+                    SkipReason.NOT_TRACKABLE -> "This flight is no longer tracked"
+                    SkipReason.NO_API_KEY -> "Add an AeroAPI key in Settings"
+                }
+            }
+            refreshing.value = false
+        }
+    }
+
+    fun saveBooking(booking: Booking) = viewModelScope.launch { flights.saveBooking(booking) }
+
+    fun delete() = viewModelScope.launch {
+        flights.delete(flightId)
+        deleted.value = true
+    }
+
+    fun messageShown() { _messages.value = null }
+}

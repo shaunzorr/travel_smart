@@ -8,6 +8,7 @@ import org.gradle.kotlin.dsl.dependencies
 internal fun Project.configureAndroidLibrary(ext: LibraryExtension) {
     ext.apply {
         compileSdk = libs.int("compileSdk")
+        compileSdkMinor = libs.int("compileSdkMinor")
         defaultConfig {
             minSdk = libs.int("minSdk")
             testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -29,6 +30,7 @@ internal fun Project.configureAndroidLibrary(ext: LibraryExtension) {
 internal fun Project.configureAndroidApplication(ext: ApplicationExtension) {
     ext.apply {
         compileSdk = libs.int("compileSdk")
+        compileSdkMinor = libs.int("compileSdkMinor")
         defaultConfig {
             minSdk = libs.int("minSdk")
             targetSdk = libs.int("targetSdk")
@@ -45,6 +47,8 @@ internal fun Project.configureAndroidApplication(ext: ApplicationExtension) {
 }
 
 internal fun Project.addUnitTestDependencies() {
+    // Hilt generates test-source stubs in modules without tests; that's not a misconfiguration.
+    tasks.withType(org.gradle.api.tasks.testing.Test::class.java).configureEach { failOnNoDiscoveredTests.set(false) }
     dependencies {
         add("testImplementation", libs.lib("junit"))
         add("testImplementation", libs.lib("truth"))

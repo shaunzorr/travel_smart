@@ -1,0 +1,56 @@
+package dev.waypoint.app.navigation
+
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.rememberNavController
+import dev.waypoint.feature.addflight.AddFlightDestination
+import dev.waypoint.feature.addflight.addFlightScreen
+import dev.waypoint.feature.flights.navigation.FlightDetailDestination
+import dev.waypoint.feature.flights.navigation.HomeDestination
+import dev.waypoint.feature.flights.navigation.flightsScreens
+import dev.waypoint.feature.settings.SettingsDestination
+import dev.waypoint.feature.settings.settingsScreen
+import kotlinx.coroutines.flow.MutableStateFlow
+
+/** The only place features meet: each exposes its destinations, the app wires the edges. */
+@Composable
+fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
+    val nav = rememberNavController()
+    val deepLink by pendingFlight.collectAsState()
+    LaunchedEffect(deepLink) {
+        deepLink?.let {
+            nav.navigate(FlightDetailDestination(it)) { launchSingleTop = true }
+            pendingFlight.value = null
+        }
+    }
+    NavHost(
+        navController = nav,
+        startDestination = HomeDestination,
+        enterTransition = { slideInHorizontally { it / 4 } + fadeIn() },
+        exitTransition = { fadeOut() },
+        popEnterTransition = { fadeIn() },
+        popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() },
+    ) {
+        flightsScreens(
+            onAddFlight = { nav.navigate(AddFlightDestination) },
+            onOpenSettings = { nav.navigate(SettingsDestination) { launchSingleTop = true } },
+            onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
+            onBack = { nav.popBackStack() },
+        )
+        addFlightScreen(
+            onDone = { id ->
+                nav.navigate(FlightDetailDestination(id)) { popUpTo(HomeDestination) }
+            },
+            onBack = { nav.popBackStack() },
+            onOpenSettings = { nav.navigate(SettingsDestination) },
+        )
+        settingsScreen(onBack = { nav.popBackStack() })
+    }
+}

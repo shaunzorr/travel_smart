@@ -11,7 +11,10 @@ import dev.waypoint.core.database.user.dao.BookingDao
 import dev.waypoint.core.database.user.dao.EventDao
 import dev.waypoint.core.database.user.dao.FlightDao
 import dev.waypoint.core.domain.ident.FlightIdentParser
+import dev.waypoint.core.domain.seat.SeatTypeInference
 import dev.waypoint.core.model.Booking
+import dev.waypoint.core.model.SeatType
+import dev.waypoint.core.model.SeatTypeSource
 import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightCandidate
 import dev.waypoint.core.model.FlightEvent
@@ -35,6 +38,7 @@ class FlightRepository @Inject constructor(
     private val eventDao: EventDao,
     private val provider: FlightDataProvider,
     private val clock: AppClock,
+    private val reference: ReferenceRepository,
     // Provider<> breaks the cycle: tracking reads flights via this repository.
     private val tracking: Provider<TrackingController>,
 ) {
@@ -96,19 +100,32 @@ class FlightRepository @Inject constructor(
 
     private suspend fun insert(flight: Flight, booking: Booking?): Long {
         val id = flightDao.insert(flight.toEntity())
-        booking?.let { bookingDao.upsert(it.copy(flightId = id).toEntity()) }
+        booking?.let { bookingDao.upsert(withSeatType(it.copy(flightId = id), flight.live.aircraftType).toEntity()) }
         tracking.get().reschedule()
         return id
     }
 
     suspend fun saveBooking(booking: Booking) {
-        bookingDao.upsert(booking.toEntity())
+        val type = flightDao.get(booking.flightId)?.live?.aircraftType
+        bookingDao.upsert(withSeatType(booking, type).toEntity())
         tracking.get().reschedule() // notification prefs may have changed
     }
 
     suspend fun delete(id: Long) {
         flightDao.delete(id)
         tracking.get().reschedule()
+    }
+
+    /** User-set seat types win; otherwise infer from seat letter + the aircraft's typical layout. */
+    private suspend fun withSeatType(booking: Booking, aircraftType: String?): Booking {
+        if (booking.seatTypeSource == SeatTypeSource.USER) return booking
+        val seat = booking.seat ?: return booking.copy(seatType = SeatType.UNKNOWN)
+        val layout = reference.aircraftType(aircraftType)?.layout
+        return booking.copy(seatType = SeatTypeInference.infer(seat, layout), seatTypeSource = SeatTypeSource.INFERRED)
+    }
+
+    suspend fun markNotified(eventIds: List<Long>) {
+        if (eventIds.isNotEmpty()) eventDao.markNotified(eventIds)
     }
 
     suspend fun trackable(): List<FlightWithBooking> {

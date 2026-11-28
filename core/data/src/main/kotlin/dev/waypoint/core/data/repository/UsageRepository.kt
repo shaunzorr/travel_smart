@@ -7,7 +7,6 @@ import dev.waypoint.core.database.user.dao.ApiCallLogDao
 import dev.waypoint.core.datastore.SettingsStore
 import dev.waypoint.core.domain.budget.BudgetStatus
 import dev.waypoint.core.model.ApiCallLog
-import dev.waypoint.data.providers.ApiUsageRecorder
 import java.time.Instant
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -22,9 +21,9 @@ class UsageRepository @Inject constructor(
     private val dao: ApiCallLogDao,
     private val settings: SettingsStore,
     private val clock: AppClock,
-) : ApiUsageRecorder {
+) {
 
-    override suspend fun record(log: ApiCallLog) = dao.insert(log.toEntity())
+    suspend fun record(log: ApiCallLog) = dao.insert(log.toEntity())
 
     private fun monthStart(): Instant =
         clock.now().atZone(clock.zone()).toLocalDate().withDayOfMonth(1).atStartOfDay(clock.zone()).toInstant()

@@ -1,7 +1,7 @@
 package dev.waypoint.core.data.di
 
-import dagger.Binds
 import dagger.Module
+import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.waypoint.core.data.repository.ReferenceRepository
@@ -11,11 +11,14 @@ import dev.waypoint.data.providers.AirportDirectory
 import dev.waypoint.data.providers.ApiKeyProvider
 import dev.waypoint.data.providers.ApiUsageRecorder
 
-/** Satisfies the ports :data:providers declares, so providers never touch storage directly. */
+/**
+ * Satisfies the ports :data:providers declares. Adapters (not the repositories themselves)
+ * implement them, so provider types never leak to modules that only use repositories.
+ */
 @Module
 @InstallIn(SingletonComponent::class)
-internal abstract class DataModule {
-    @Binds abstract fun usageRecorder(impl: UsageRepository): ApiUsageRecorder
-    @Binds abstract fun airportDirectory(impl: ReferenceRepository): AirportDirectory
-    @Binds abstract fun apiKeyProvider(impl: SettingsRepository): ApiKeyProvider
+internal object DataModule {
+    @Provides fun usageRecorder(repo: UsageRepository) = ApiUsageRecorder { repo.record(it) }
+    @Provides fun airportDirectory(repo: ReferenceRepository) = AirportDirectory { repo.point(it) }
+    @Provides fun apiKeyProvider(repo: SettingsRepository) = ApiKeyProvider { repo.apiKey() }
 }

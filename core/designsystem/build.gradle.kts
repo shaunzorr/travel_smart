@@ -6,6 +6,8 @@ plugins {
 android { namespace = "dev.waypoint.core.designsystem" }
 
 dependencies {
-    implementation(project(":core:model"))
+    api(project(":core:model"))
+    api(project(":core:domain"))
+    implementation(project(":core:common"))
     implementation(libs.androidx.core.ktx)
 }
