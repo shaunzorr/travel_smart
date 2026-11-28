@@ -96,6 +96,7 @@ internal fun FlightDetailRoute(
         onShare = viewModel::shareText,
         onAssignTrip = viewModel::assignTrip,
         onCreateTrip = viewModel::createTrip,
+        nearestAirport = viewModel::nearestAirport,
     )
 }
 
@@ -112,6 +113,7 @@ internal fun FlightDetailScreen(
     onShare: () -> String?,
     onAssignTrip: (Long?) -> Unit,
     onCreateTrip: (String) -> Unit,
+    nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -165,7 +167,7 @@ internal fun FlightDetailScreen(
         if (item == null) return@Scaffold
         val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { if (!item.flight.isHistorical) onRefresh() }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            DetailContent(state, item, times, onCopied = { haptics.confirm() })
+            DetailContent(state, item, times, onCopied = { haptics.confirm() }, nearestAirport = nearestAirport)
         }
     }
 
@@ -196,7 +198,13 @@ internal fun FlightDetailScreen(
 }
 
 @Composable
-private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, times: TimeDisplay, onCopied: () -> Unit) {
+private fun DetailContent(
+    state: FlightDetailUiState,
+    item: FlightWithBooking,
+    times: TimeDisplay,
+    onCopied: () -> Unit,
+    nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
+) {
     val f = item.flight
     val live = f.live
     val status = StatusSummaries.of(live)
@@ -234,6 +242,16 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
                     Overline("Lands in")
                     CountdownText(arr)
                 }
+                dep?.let { d ->
+                    val diff = dev.waypoint.core.common.time.ZoneMath.offsetDifference(f.origin.timeZone, f.destination.timeZone, d)
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(
+                        if (diff.isZero) "${f.destination.displayCity} is on the same time as ${f.origin.displayCity}"
+                        else "${f.destination.displayCity} is ${dev.waypoint.core.common.time.ZoneMath.describeOffset(diff).trimStart('+', '−')} ${if (diff.isNegative) "behind" else "ahead of"} ${f.origin.displayCity}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = WaypointTheme.colors.textSecondary,
+                    )
+                }
                 f.lastPolledAt?.let {
                     Spacer(Modifier.height(Spacing.sm))
                     Text("Updated ${times.localWithDay(it, times.homeZone)}", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
@@ -243,11 +261,12 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
         if (state.trip != null || state.connections.isNotEmpty()) {
             item("trip") { TripCard(state, f.id, times) }
         }
+        state.geo?.let { g -> item("route") { RouteCard(f, g, state.useMiles, nearestAirport) } }
         item("departure") {
-            EndpointCard("Departure", f.origin, live.departure, live.departureTerminal, live.departureGate, belt = null, times = times)
+            EndpointCard("Departure", f.origin, live.departure, live.departureTerminal, live.departureGate, belt = null, times = times, weather = state.weather.departure)
         }
         item("arrival") {
-            EndpointCard("Arrival", f.destination, live.arrival, live.arrivalTerminal, live.arrivalGate, belt = live.baggageBelt, times = times, showDifference = true)
+            EndpointCard("Arrival", f.destination, live.arrival, live.arrivalTerminal, live.arrivalGate, belt = live.baggageBelt, times = times, showDifference = true, weather = state.weather.arrival)
         }
         live.inbound?.let { inb -> item("inbound") { InboundCard(inb, f.origin, times) } }
         item("booking") {
@@ -315,6 +334,7 @@ private fun EndpointCard(
     belt: String?,
     times: TimeDisplay,
     showDifference: Boolean = false,
+    weather: dev.waypoint.core.model.WeatherForecast? = null,
 ) {
     SectionCard(title = title) {
         Text(airport.name ?: airport.displayCity, style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.textSecondary)
@@ -347,6 +367,10 @@ private fun EndpointCard(
             InfoTile("Terminal", terminal)
             InfoTile("Gate", gate)
             if (belt != null || title == "Arrival") InfoTile("Belt", belt)
+        }
+        weather?.let {
+            Spacer(Modifier.height(Spacing.sm))
+            WeatherLine(it, if (title == "Arrival") "On arrival" else "At departure")
         }
         if (showDifference && best != null) {
             Spacer(Modifier.height(Spacing.sm))

@@ -67,10 +67,11 @@ import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ScanRoute(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit, vm: ScanViewModel = hiltViewModel()) {
+internal fun ScanRoute(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit, onAdded: (Long) -> Unit, vm: ScanViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     LaunchedEffect(state.pass) { if (state.pass != null) haptics.confirm() }
+    LaunchedEffect(state.addedFlightId) { state.addedFlightId?.let(onAdded) }
     ScanScreen(state, vm, onBack, onLeg)
 }
 
@@ -128,6 +129,13 @@ private fun ScanScreen(state: ScanUiState, vm: ScanViewModel, onBack: () -> Unit
                 state.message?.let { Text(it, color = WaypointTheme.colors.statusMinorDelay, style = MaterialTheme.typography.bodyMedium) }
             } else {
                 Overline(if (pass.legs.size == 1) "Found 1 flight" else "Found ${pass.legs.size} flights")
+                if (pass.legs.size > 1) {
+                    Button(onClick = vm::addAllLegs, enabled = !state.addingAll, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (state.addingAll) "Adding…" else "Add all ${pass.legs.size} flights as one trip")
+                    }
+                    Text("Looks up each leg (one query each).", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+                    state.message?.let { Text(it, color = WaypointTheme.colors.statusMinorDelay, style = MaterialTheme.typography.bodyMedium) }
+                }
                 pass.legs.forEach { leg -> LegCard(leg) { onLeg(leg) } }
                 TextButton(onClick = vm::reset) { Text("Scan another") }
             }

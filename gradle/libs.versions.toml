@@ -25,6 +25,7 @@ robolectric = "4.18.1"
 camerax = "1.7.0"
 mlkitBarcode = "17.3.0"
 glance = "1.2.0"
+coil = "3.6.3"
 androidxTestCore = "1.7.0"
 
 compileSdk = "37"
@@ -75,6 +76,8 @@ camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = 
 camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 camera-mlkit = { module = "androidx.camera:camera-mlkit-vision", version.ref = "camerax" }
 mlkit-barcode = { module = "com.google.mlkit:barcode-scanning", version.ref = "mlkitBarcode" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
 work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }

@@ -35,6 +35,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setQuietHours(q: QuietHours) = store.setQuietHours(q)
     suspend fun setUse24Hour(b: Boolean) = store.setUse24Hour(b)
     suspend fun setUseMiles(b: Boolean) = store.setUseMiles(b)
+    suspend fun setShowWeather(b: Boolean) = store.setShowWeather(b)
+    suspend fun setShowLogos(b: Boolean) = store.setShowLogos(b)
     suspend fun setReminders(r: dev.waypoint.core.model.ReminderSettings) = store.setReminders(r)
     suspend fun passportWarnedFlights() = store.passportWarnedFlights()
     suspend fun markPassportWarned(flightId: Long) = store.markPassportWarned(flightId)

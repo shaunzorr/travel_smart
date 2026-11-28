@@ -17,6 +17,10 @@ interface ReferenceDao {
     )
     suspend fun searchAirports(q: String, limit: Int): List<AirportEntity>
 
+    /** Candidates in a lat/lon box (callers pick the true nearest by great-circle distance). */
+    @Query("SELECT * FROM airports WHERE latitude BETWEEN :minLat AND :maxLat AND longitude BETWEEN :minLon AND :maxLon AND size >= :minSize")
+    suspend fun airportsIn(minLat: Double, maxLat: Double, minLon: Double, maxLon: Double, minSize: Int): List<AirportEntity>
+
     @Query("SELECT * FROM aircraft_types WHERE icao_code = :code")
     suspend fun aircraftType(code: String): AircraftTypeEntity?
 

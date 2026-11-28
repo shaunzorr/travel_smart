@@ -25,6 +25,8 @@ import dev.waypoint.core.designsystem.theme.WaypointTheme
 import dev.waypoint.core.domain.status.StatusSummaries
 import dev.waypoint.core.model.FlightWithBooking
 import dev.waypoint.core.ui.TimeDisplay
+import dev.waypoint.core.ui.AirlineBadge
+import androidx.compose.foundation.layout.width
 import java.time.Duration
 
 @Composable
@@ -35,6 +37,7 @@ internal fun FlightCard(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     context: ContextLine? = null,
+    showLogo: Boolean = false,
 ) {
     val f = item.flight
     val live = f.live
@@ -45,6 +48,11 @@ internal fun FlightCard(
 
     SectionCard(modifier = modifier, onClick = onClick, accent = if (live.isCancelled) status.tone.color() else null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            AirlineBadge(
+                (f.operatingIdent?.let { dev.waypoint.core.domain.ident.FlightIdentParser.parse(it)?.airlineIata } ?: f.ident?.airlineIata),
+                showLogo = showLogo,
+            )
+            Spacer(Modifier.width(Spacing.md))
             Column(Modifier.weight(1f)) {
                 Text(f.label, style = MaterialTheme.typography.titleMedium)
                 val date = dep?.let { times.day(it, f.origin.timeZone) } ?: f.localDepartureDate.toString()
@@ -65,10 +73,17 @@ internal fun FlightCard(
         }
         Spacer(Modifier.height(Spacing.md))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            InfoTile("Departs", dep?.let { times.local(it, f.origin.timeZone) })
-            InfoTile("Gate", live.departureGate)
-            InfoTile("Seat", item.booking?.seat)
-            InfoTile("Ref", item.booking?.bookingReference)
+            InfoTile("Departs", dep?.let { times.local(it, f.origin.timeZone) }, Modifier.weight(1.3f))
+            InfoTile("Terminal", live.departureTerminal, Modifier.weight(1f))
+            InfoTile("Gate", live.departureGate, Modifier.weight(0.8f))
+        }
+        val b = item.booking
+        if (!compact && (b?.seat != null || b?.bookingReference != null)) {
+            Spacer(Modifier.height(Spacing.sm))
+            Row(Modifier.fillMaxWidth()) {
+                InfoTile("Seat", b.seat, Modifier.weight(1.3f))
+                InfoTile("Booking ref", b.bookingReference, Modifier.weight(1.8f))
+            }
         }
         if (context != null && !compact) {
             Spacer(Modifier.height(Spacing.sm))

@@ -61,3 +61,25 @@ class ConnectionsTest {
         assertThat(Connections.becameTight(Duration.ofMinutes(50), Duration.ofMinutes(70), t)).isFalse()
     }
 }
+
+class LegChainsTest {
+    private data class L(val from: String, val to: String)
+
+    @Test fun `orders a chain regardless of input order`() {
+        val c = LegChains.chain(listOf(L("MNL", "PER"), L("CEB", "MNL")), L::from, L::to)!!
+        assertThat(c).containsExactly(L("CEB", "MNL"), L("MNL", "PER")).inOrder()
+        assertThat(LegChains.tripName(c, "5J241", L::from, L::to)).isEqualTo("5J241 CEB → PER")
+    }
+
+    @Test fun `three legs`() {
+        val c = LegChains.chain(listOf(L("B", "C"), L("C", "D"), L("A", "B")), L::from, L::to)!!
+        assertThat(c.map { it.from }).containsExactly("A", "B", "C").inOrder()
+    }
+
+    @Test fun `non-chaining legs or a single leg are not a chain`() {
+        assertThat(LegChains.chain(listOf(L("A", "B"), L("C", "D")), L::from, L::to)).isNull()
+        assertThat(LegChains.chain(listOf(L("A", "B")), L::from, L::to)).isNull()
+        // Two departures from the same airport (e.g. same number on two days) isn't a chain.
+        assertThat(LegChains.chain(listOf(L("A", "B"), L("A", "B")), L::from, L::to)).isNull()
+    }
+}

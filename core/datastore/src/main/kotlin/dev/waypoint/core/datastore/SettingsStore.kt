@@ -32,6 +32,8 @@ class SettingsStore @Inject constructor(
         val quietEnd = intPreferencesKey("quiet_end_min")
         val use24h = booleanPreferencesKey("use_24h")
         val useMiles = booleanPreferencesKey("use_miles")
+        val weather = booleanPreferencesKey("show_weather")
+        val logos = booleanPreferencesKey("show_logos")
         val remCheckIn = booleanPreferencesKey("rem_check_in")
         val remLeave = booleanPreferencesKey("rem_leave")
         val remBoarding = booleanPreferencesKey("rem_boarding")
@@ -61,6 +63,8 @@ class SettingsStore @Inject constructor(
             ),
             use24HourClock = p[Keys.use24h] ?: d.use24HourClock,
             useMiles = p[Keys.useMiles] ?: d.useMiles,
+            showWeather = p[Keys.weather] ?: d.showWeather,
+            showAirlineLogos = p[Keys.logos] ?: d.showAirlineLogos,
             reminders = d.reminders.let { r ->
                 ReminderSettings(
                     checkIn = p[Keys.remCheckIn] ?: r.checkIn,
@@ -109,6 +113,12 @@ class SettingsStore @Inject constructor(
         dataStore.edit { it[passportWarned] = it[passportWarned].orEmpty() + flightId.toString() }
     }
 
+    suspend fun setShowWeather(b: Boolean) {
+        dataStore.edit { it[Keys.weather] = b }
+    }
+    suspend fun setShowLogos(b: Boolean) {
+        dataStore.edit { it[Keys.logos] = b }
+    }
     suspend fun setUseMiles(enabled: Boolean) {
         dataStore.edit { it[Keys.useMiles] = enabled }
     }

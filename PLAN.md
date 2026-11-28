@@ -220,3 +220,13 @@ cancellations and gate changes within 4 h of departure. Taps deep-link to the fl
 - **The widget countdown is coarse.** Glance can't run a live chronometer, so it shows the departure clock time plus "in 2h 14m" as of the last refresh.
 - **The recap image is captured from the on-screen card**, so it follows the phone's screen width.
 - **Still no on-device verification** of the camera scanner, widget, FGS or alarms from this environment. The CI-built APKs are the test vehicle.
+
+## 9. Round 4 additions
+| Feature | Notes |
+|---|---|
+| **Flight route map + offline position estimate** | Shared `FlightMap` (`:core:ui/map`). `PositionEstimator` (tested): takeoff = reported wheels-off else gate-out + 15 min; landing = reported touchdown else expected gate-in − 8 min; linear in time along the great circle. "Near <airport>" from the bundled DB. **It's a guess:** real tracks follow airways and winds, so expect errors of a few hundred km mid-flight. |
+| **Weather** | `:data:weather` behind a `WeatherProvider` interface. Open-Meteo hourly forecast at the expected departure/arrival hour (≤ 15 days out), cached 1 h per airport/hour. Sends airport coordinates only. Toggle in Settings. Open-Meteo is free for non-commercial use. |
+| **Time differences** | Destination vs origin on the detail header, plus each airport vs home (already present). |
+| **Terminal + airline badge on cards** | Offline monogram always; optional real logo from Google Flights' public CDN (`gstatic.com/flights/airline_logos`). **That endpoint is unofficial** and can change; failure falls back silently. Toggle in Settings. |
+| **Multi-stop flights** | Legs of one flight number that chain (`LegChains`, tested) can be added together as a trip. Multi-leg boarding passes: "add all" looks up each leg with its own seat/PNR/cabin; legs it can't find are reported, not guessed. |
+| **Distance for a date range** | Already in Stats (Custom chip). |

@@ -70,6 +70,8 @@ class SettingsViewModel @Inject constructor(
     fun setTurnaround(min: Int) = viewModelScope.launch { repo.setTurnaround(min) }
     fun setQuietHours(q: QuietHours) = viewModelScope.launch { repo.setQuietHours(q) }
     fun setUse24Hour(b: Boolean) = viewModelScope.launch { repo.setUse24Hour(b) }
+    fun setShowWeather(b: Boolean) = viewModelScope.launch { repo.setShowWeather(b) }
+    fun setShowLogos(b: Boolean) = viewModelScope.launch { repo.setShowLogos(b) }
     fun setReminders(r: dev.waypoint.core.model.ReminderSettings) = viewModelScope.launch { repo.setReminders(r); tracking.reschedule() }
 
     fun searchAirports(q: String) = viewModelScope.launch { airportResults.value = reference.searchAirports(q) }

@@ -19,6 +19,12 @@ class ReferenceRepository @Inject constructor(private val dao: ReferenceDao) {
             .map { it.toModel() }
     }
 
+    /** Nearest medium/large airport within ~[radiusDeg]°, for "near Darwin" style position text. */
+    suspend fun nearestAirport(lat: Double, lon: Double, radiusDeg: Double = 8.0): Pair<Airport, Double>? {
+        val candidates = dao.airportsIn(lat - radiusDeg, lat + radiusDeg, lon - radiusDeg, lon + radiusDeg, minSize = 2).map { it.toModel() }
+        return candidates.map { it to dev.waypoint.core.common.geo.GeoMath.greatCircleKm(lat, lon, it.latitude, it.longitude) }.minByOrNull { it.second }
+    }
+
     suspend fun aircraftType(icao: String?): AircraftType? = icao?.let { dao.aircraftType(it.uppercase())?.toModel() }
 
     suspend fun point(code: String): AirportPoint? = airport(code)?.toPoint()

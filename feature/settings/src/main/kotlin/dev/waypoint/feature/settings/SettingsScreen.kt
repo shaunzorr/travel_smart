@@ -102,6 +102,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             HomeSection(state, vm)
             AlertsSection(state, vm)
             RemindersSection(state, vm)
+            DataSourcesSection(state, vm)
             BackupSection()
             SystemSection()
             Text(
@@ -295,6 +296,16 @@ private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
         }
         SwitchRow("Boarding soon (45 min before)", r.boardingSoon) { vm.setReminders(r.copy(boardingSoon = it)) }
         SwitchRow("Passport < 6 months from travel", r.passport) { vm.setReminders(r.copy(passport = it)) }
+    }
+}
+
+@Composable
+private fun DataSourcesSection(state: SettingsUiState, vm: SettingsViewModel) {
+    SectionCard(title = "Extras (optional network)") {
+        SwitchRow("Weather at airports", state.settings.showWeather, vm::setShowWeather)
+        Text("Open-Meteo, free, no account. Sends only the airport's coordinates.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+        SwitchRow("Airline logos", state.settings.showAirlineLogos, vm::setShowLogos)
+        Text("Downloaded from Google's public logo CDN (reveals which airlines you view). Off = offline monograms.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
     }
 }
 

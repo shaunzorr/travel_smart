@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Builds feature/stats/src/main/assets/world_110m.bin from Natural Earth 1:110m land (public domain).
+Builds core/ui/src/main/assets/world_110m.bin from Natural Earth 1:110m land (public domain).
 
 Format (big-endian): int32 ringCount, then per ring: int32 pointCount, pointCount x (int16 lon*100, int16 lat*100).
 Hundredths of a degree (~1 km) is far finer than 1:110m source accuracy.
@@ -12,7 +12,7 @@ import json, os, struct, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 URL = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_land.geojson"
 CACHE = os.path.join(ROOT, "tools/reference/cache/ne_110m_land.geojson")
-OUT = os.path.join(ROOT, "feature/stats/src/main/assets/world_110m.bin")
+OUT = os.path.join(ROOT, "core/ui/src/main/assets/world_110m.bin")
 
 if not os.path.exists(CACHE):
     os.makedirs(os.path.dirname(CACHE), exist_ok=True)

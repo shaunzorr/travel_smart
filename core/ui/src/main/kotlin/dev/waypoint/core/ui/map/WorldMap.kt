@@ -1,10 +1,10 @@
-package dev.waypoint.feature.stats
+package dev.waypoint.core.ui.map
 
 import android.content.Context
 import java.io.DataInputStream
 
 /** Natural Earth 1:110m land rings from assets (see tools/reference/build_world_map.py). */
-internal object WorldMap {
+object WorldMap {
     @Volatile private var cache: List<FloatArray>? = null
 
     /** Each ring is [lon0, lat0, lon1, lat1, …] in degrees. */

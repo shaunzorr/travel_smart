@@ -48,3 +48,21 @@ object Connections {
         return (x.iata != null && x.iata == y.iata) || (x.icao != null && x.icao == y.icao)
     }
 }
+
+/** Multi-stop flights: legs of one flight number that chain airport to airport. */
+object LegChains {
+    /** Orders [legs] into a single chain (A→B, B→C, …) or returns null if they don't form one. */
+    fun <T> chain(legs: List<T>, from: (T) -> String, to: (T) -> String): List<T>? {
+        if (legs.size < 2) return null
+        val start = legs.firstOrNull { l -> legs.none { to(it) == from(l) } } ?: return null
+        val ordered = mutableListOf(start)
+        while (ordered.size < legs.size) {
+            val next = legs.firstOrNull { it !in ordered && from(it) == to(ordered.last()) } ?: return null
+            ordered += next
+        }
+        return ordered
+    }
+
+    fun <T> tripName(ordered: List<T>, label: String, from: (T) -> String, to: (T) -> String): String =
+        "$label ${from(ordered.first())} → ${to(ordered.last())}"
+}

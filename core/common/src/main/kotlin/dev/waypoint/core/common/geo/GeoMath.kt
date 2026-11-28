@@ -22,4 +22,14 @@ object GeoMath {
     }
 
     fun kmToMiles(km: Double): Double = km / KM_PER_MILE
+
+    /** Initial great-circle bearing from point 1 to point 2, degrees clockwise from north (0–360). */
+    fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val p1 = Math.toRadians(lat1)
+        val p2 = Math.toRadians(lat2)
+        val dl = Math.toRadians(lon2 - lon1)
+        val y = sin(dl) * cos(p2)
+        val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
+        return (Math.toDegrees(kotlin.math.atan2(y, x)) + 360) % 360
+    }
 }

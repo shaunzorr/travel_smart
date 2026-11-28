@@ -104,7 +104,23 @@ private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onB
             ) {
                 when (step) {
                     AddStep.SEARCH -> SearchStep(state, vm, onOpenSettings, onScan)
-                    AddStep.RESULTS -> state.candidates.forEach { c -> CandidateCard(c, times) { vm.select(c) } }
+                    AddStep.RESULTS -> {
+                        vm.legChain()?.let { chain ->
+                            SectionCard(accent = WaypointTheme.colors.accent) {
+                                Text("Multi-stop flight", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    chain.joinToString(" → ") { it.origin.code } + " → " + chain.last().destination.code,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = WaypointTheme.colors.textSecondary,
+                                )
+                                androidx.compose.material3.Button(onClick = vm::addAllLegs, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) {
+                                    Text("Add all ${chain.size} legs as one trip")
+                                }
+                                Text("Or pick just your leg below.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+                            }
+                        }
+                        state.candidates.forEach { c -> CandidateCard(c, times) { vm.select(c) } }
+                    }
                     AddStep.DETAILS -> DetailsStep(state, vm, times)
                     AddStep.MANUAL -> ManualStep(state, vm)
                 }

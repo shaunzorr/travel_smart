@@ -71,6 +71,7 @@ class AddFlightViewModel @Inject constructor(
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val settings: SettingsRepository,
+    private val trips: dev.waypoint.core.data.repository.TripRepository,
 ) : ViewModel() {
 
     private val prefill = savedState.toRoute<AddFlightDestination>()
@@ -154,6 +155,27 @@ class AddFlightViewModel @Inject constructor(
     }
 
     fun onBooking(d: BookingDraft) = _state.update { it.copy(booking = d) }
+
+    /** The search results as an ordered multi-stop chain (CEB→MNL→PER), or null. */
+    fun legChain(): List<FlightCandidate>? =
+        dev.waypoint.core.domain.trips.LegChains.chain(_state.value.candidates, { it.origin.code }, { it.destination.code })
+
+    /** Adds every leg of a multi-stop flight and groups them into one trip. */
+    fun addAllLegs() {
+        val chain = legChain() ?: return
+        val s = _state.value
+        if (s.saving) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true) }
+            // Booking ref applies to every leg; seat is leg-specific so it's left for per-leg editing.
+            val shared = s.booking.copy(seat = "")
+            val ids = chain.map { flights.addFromCandidate(it, s.date, shared.toBooking(0)) }
+            val name = dev.waypoint.core.domain.trips.LegChains.tripName(chain, chain.first().ident.display, { it.origin.code }, { it.destination.code })
+            val tripId = trips.createAndAssign(name, ids.first())
+            ids.drop(1).forEach { trips.assign(it, tripId) }
+            _state.update { it.copy(saving = false, savedFlightId = ids.first()) }
+        }
+    }
 
     fun startManual() = _state.update {
         it.copy(step = AddStep.MANUAL, error = null, manual = it.manual.copy(flightNumber = it.manual.flightNumber.ifEmpty { it.flightNumber }))

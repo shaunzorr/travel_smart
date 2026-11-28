@@ -11,6 +11,9 @@ import dev.waypoint.core.data.repository.FlightRepository
 import dev.waypoint.core.data.repository.ReferenceRepository
 import dev.waypoint.core.data.repository.SettingsRepository
 import dev.waypoint.core.data.repository.TripRepository
+import dev.waypoint.core.data.repository.WeatherRepository
+import dev.waypoint.core.common.geo.LatLon
+import dev.waypoint.core.model.WeatherForecast
 import dev.waypoint.core.data.repository.TripWithFlights
 import dev.waypoint.core.domain.share.ShareText
 import dev.waypoint.core.domain.trips.Connection
@@ -37,6 +40,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+/** Airport coordinates for the map and position estimate. */
+data class FlightGeo(val origin: LatLon, val destination: LatLon)
+
+data class EndpointWeather(val departure: WeatherForecast? = null, val arrival: WeatherForecast? = null)
+
 data class FlightDetailUiState(
     val loading: Boolean = true,
     val item: FlightWithBooking? = null,
@@ -48,6 +56,9 @@ data class FlightDetailUiState(
     val deleted: Boolean = false,
     val connections: List<Connection> = emptyList(),
     val trips: List<TripWithFlights> = emptyList(),
+    val geo: FlightGeo? = null,
+    val weather: EndpointWeather = EndpointWeather(),
+    val useMiles: Boolean = false,
 ) {
     val trip: TripWithFlights? get() = item?.flight?.tripId?.let { id -> trips.firstOrNull { it.trip.id == id } }
 }
@@ -58,6 +69,7 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val tripRepo: TripRepository,
+    private val weatherRepo: WeatherRepository,
     settings: SettingsRepository,
     private val tracking: TrackingController,
 ) : ViewModel() {
@@ -67,6 +79,8 @@ class FlightDetailViewModel @AssistedInject constructor(
 
     private val refreshing = MutableStateFlow(false)
     private val deleted = MutableStateFlow(false)
+    private val geo = MutableStateFlow<FlightGeo?>(null)
+    private val weather = MutableStateFlow(EndpointWeather())
     private val _messages = MutableStateFlow<String?>(null)
     val messages: StateFlow<String?> = _messages.asStateFlow()
 
@@ -81,7 +95,7 @@ class FlightDetailViewModel @AssistedInject constructor(
         flights.observeEvents(flightId),
         aircraft,
         combine(settings.settings, settings.profile) { s, p -> s to p },
-        combine(refreshing, deleted, flights.observeFlights(), tripRepo.observeTrips()) { r, d, all, trips -> Extras(r, d, all, trips) },
+        combine(refreshing, deleted, flights.observeFlights(), tripRepo.observeTrips(), combine(geo, weather) { g, w -> g to w }) { r, d, all, trips, gw -> Extras(r, d, all, trips, gw.first, gw.second) },
     ) { item, events, type, (s, p), x ->
         FlightDetailUiState(
             loading = false, item = item, events = events, aircraft = type,
@@ -89,6 +103,9 @@ class FlightDetailViewModel @AssistedInject constructor(
             refreshing = x.refreshing, deleted = x.deleted,
             connections = Connections.forFlight(flightId, x.all.filterNot { it.flight.isHistorical }.map { it.flight }),
             trips = x.trips,
+            geo = x.geo,
+            weather = x.weather,
+            useMiles = s.useMiles,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
 
@@ -124,5 +141,37 @@ class FlightDetailViewModel @AssistedInject constructor(
     fun assignTrip(tripId: Long?) = viewModelScope.launch { tripRepo.assign(flightId, tripId) }
     fun createTrip(name: String) = viewModelScope.launch { tripRepo.createAndAssign(name, flightId) }
 
-    private data class Extras(val refreshing: Boolean, val deleted: Boolean, val all: List<FlightWithBooking>, val trips: List<TripWithFlights>)
+    private data class Extras(
+        val refreshing: Boolean,
+        val deleted: Boolean,
+        val all: List<FlightWithBooking>,
+        val trips: List<TripWithFlights>,
+        val geo: FlightGeo?,
+        val weather: EndpointWeather,
+    )
+
+    init {
+        // Coordinates (offline) and weather (network, cached) once the flight is known; re-run
+        // when times change so the forecast hour follows delays.
+        viewModelScope.launch {
+            flights.observeFlight(flightId)
+                .map { it?.flight }
+                .distinctUntilChanged { a, b -> a?.live?.departure?.best == b?.live?.departure?.best && a?.live?.arrival?.best == b?.live?.arrival?.best }
+                .collect { f ->
+                    if (f == null) return@collect
+                    val o = reference.airport(f.origin.code)
+                    val d = reference.airport(f.destination.code)
+                    if (o != null && d != null) geo.value = FlightGeo(LatLon(o.latitude, o.longitude), LatLon(d.latitude, d.longitude))
+                    if (!f.isHistorical && !f.live.hasLanded) {
+                        weather.value = EndpointWeather(
+                            departure = f.live.departure.best?.let { weatherRepo.forecast(f.origin, it) },
+                            arrival = f.live.arrival.best?.let { weatherRepo.forecast(f.destination, it) },
+                        )
+                    }
+                }
+        }
+    }
+
+    /** "Near Darwin" for the estimated position; offline lookup in the bundled airport DB. */
+    suspend fun nearestAirport(p: LatLon) = reference.nearestAirport(p.lat, p.lon)
 }

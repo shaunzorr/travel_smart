@@ -36,6 +36,7 @@ data class HomeUiState(
     val refreshing: Boolean = false,
     /** Extra context line per flight id: trip leg / connection. */
     val context: Map<Long, ContextLine> = emptyMap(),
+    val showLogos: Boolean = false,
 )
 
 data class ContextLine(val text: String, val warning: Boolean)
@@ -71,6 +72,7 @@ class HomeViewModel @Inject constructor(
             homeZone = profile.homeTimeZone,
             refreshing = isRefreshing,
             context = contextLines(active, trips),
+            showLogos = s.showAirlineLogos,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 

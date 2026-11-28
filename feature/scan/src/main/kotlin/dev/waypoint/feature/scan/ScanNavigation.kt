@@ -8,6 +8,6 @@ import kotlinx.serialization.Serializable
 @Serializable data object ScanDestination
 
 /** [onLeg] hands one scanned leg to the add-flight flow (the app wires the edge). */
-fun NavGraphBuilder.scanScreen(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit) {
-    composable<ScanDestination> { ScanRoute(onBack = onBack, onLeg = onLeg) }
+fun NavGraphBuilder.scanScreen(onBack: () -> Unit, onLeg: (BoardingPassLeg) -> Unit, onAdded: (Long) -> Unit) {
+    composable<ScanDestination> { ScanRoute(onBack = onBack, onLeg = onLeg, onAdded = onAdded) }
 }

@@ -80,6 +80,7 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
                     ),
                 ) { popUpTo(HomeDestination) }
             },
+            onAdded = { id -> nav.navigate(FlightDetailDestination(id)) { popUpTo(HomeDestination) } },
         )
         settingsScreen(onBack = { nav.popBackStack() })
     }

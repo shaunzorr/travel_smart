@@ -9,6 +9,10 @@ data class AppSettings(
     val quietHours: QuietHours = QuietHours(),
     val use24HourClock: Boolean = false,
     val useMiles: Boolean = false,
+    /** Forecasts from Open-Meteo (sends airport coordinates only). */
+    val showWeather: Boolean = true,
+    /** Real airline logos fetched from a public CDN; off = offline monogram badges. */
+    val showAirlineLogos: Boolean = true,
     val hasApiKey: Boolean = false,
     val reminders: ReminderSettings = ReminderSettings(),
 ) {
