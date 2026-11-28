@@ -5,8 +5,7 @@ import dev.waypoint.core.model.Airport
 
 object MapLabels {
     /** "Manila (Pasay)" → "Manila", "Cebu City/Lapu-Lapu City" → "Cebu City". */
-    fun cityName(a: Airport): String =
-        (a.city ?: a.name).substringBefore('(').substringBefore('/').substringBefore(',').trim().ifEmpty { a.code }
+    fun cityName(a: Airport): String = dev.waypoint.core.model.AirportPoint.cleanCity(a.city ?: a.name) ?: a.code
 
     fun endpoint(a: Airport) = MapLabel("${a.code} ${cityName(a)}", LatLon(a.latitude, a.longitude), priority = 100, emphasis = true)
 

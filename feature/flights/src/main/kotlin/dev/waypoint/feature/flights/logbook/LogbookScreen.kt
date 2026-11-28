@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -45,7 +47,7 @@ internal fun LogbookRoute(onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onAd
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun LogbookScreen(state: LogbookUiState, onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onAddPast: () -> Unit) {
+internal fun LogbookScreen(state: LogbookUiState, onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onAddPast: () -> Unit) {
     Scaffold(
         containerColor = WaypointTheme.colors.background,
         topBar = {
@@ -63,7 +65,7 @@ private fun LogbookScreen(state: LogbookUiState, onBack: () -> Unit, onOpenFligh
             EmptyState(Icons.Rounded.History, "No past flights yet", "Log flights you've already taken to build up your stats. Manual entry is free.", Modifier.padding(padding))
             return@Scaffold
         }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(Spacing.screenGutter, bottom = Spacing.xxl * 3)) {
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = Spacing.screenGutter, end = Spacing.screenGutter, bottom = 96.dp)) {
             state.byYear.forEach { (year, flights) ->
                 item(key = "y$year") {
                     Row(Modifier.fillMaxWidth().padding(top = Spacing.lg, bottom = Spacing.sm), verticalAlignment = Alignment.Bottom) {
@@ -84,13 +86,16 @@ private fun LogRow(item: FlightWithBooking, onClick: () -> Unit) {
     val f = item.flight
     Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(f.localDepartureDate.format(DAY), style = MaterialTheme.typography.bodyMedium, color = WaypointTheme.colors.textSecondary, modifier = Modifier.padding(end = Spacing.sm))
+            // Fixed width so every route lines up regardless of "8 Aug" vs "28 Nov".
+            Text(f.localDepartureDate.format(DAY), style = MaterialTheme.typography.bodyMedium, color = WaypointTheme.colors.textSecondary, maxLines = 1, modifier = Modifier.width(56.dp))
             Column(Modifier.weight(1f)) {
                 Text("${f.origin.code} → ${f.destination.code}", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    listOfNotNull(f.origin.city, f.destination.city).joinToString(" → "),
+                    "${f.origin.displayCity} → ${f.destination.displayCity}",
                     style = MaterialTheme.typography.bodySmall,
                     color = WaypointTheme.colors.textTertiary,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {

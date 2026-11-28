@@ -11,5 +11,11 @@ data class AirportPoint(
     val timeZone: ZoneId,
 ) {
     val code: String get() = iata ?: icao ?: "???"
-    val displayCity: String get() = city ?: name ?: code
+    /** Short city for display: "Manila (Pasay)" → "Manila", "Cebu City/Lapu-Lapu City" → "Cebu City". */
+    val displayCity: String get() = cleanCity(city) ?: name ?: code
+
+    companion object {
+        fun cleanCity(raw: String?): String? =
+            raw?.substringBefore('(')?.substringBefore('/')?.substringBefore(',')?.trim()?.removePrefix("Metro ")?.ifEmpty { null }
+    }
 }
