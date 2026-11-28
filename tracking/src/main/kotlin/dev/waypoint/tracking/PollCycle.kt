@@ -14,6 +14,7 @@ import dev.waypoint.core.domain.polling.PollMode
 import dev.waypoint.core.domain.polling.PollingPlanner
 import dev.waypoint.core.domain.polling.TrackingState
 import dev.waypoint.core.model.FlightWithBooking
+import dev.waypoint.core.domain.trips.Connections
 import dev.waypoint.tracking.notify.EventNotifier
 import java.time.Duration
 import java.time.Instant
@@ -72,11 +73,22 @@ class PollCycle @Inject constructor(
         return when (val r = refresher.refresh(plan.item.flight.id, request)) {
             is Outcome.Failure -> r
             is Outcome.Success -> {
+                checkConnections(before = plan.item.flight, after = r.value.flight)
                 val shown = notifier.notify(r.value.flight, plan.item.booking, r.value.events)
                 // Events the user opted out of are still "handled"; mark everything so nothing re-fires.
                 flights.markNotified(r.value.events.map { it.id })
                 Outcome.Success(shown.size)
             }
+        }
+    }
+
+    /** Connection squeeze alerts: fire only when a poll pushes a connection across the threshold. */
+    private suspend fun checkConnections(before: dev.waypoint.core.model.Flight, after: dev.waypoint.core.model.Flight) {
+        val others = flights.trackable().map { it.flight }.filter { it.id != after.id }
+        val old = Connections.forFlight(before.id, others + before).associateBy { it.inbound.id to it.outbound.id }
+        for (c in Connections.forFlight(after.id, others + after)) {
+            val prev = old[c.inbound.id to c.outbound.id]?.time
+            if (Connections.becameTight(prev, c.time, Connections.DEFAULT_TIGHT)) notifier.notifyConnection(c)
         }
     }
 

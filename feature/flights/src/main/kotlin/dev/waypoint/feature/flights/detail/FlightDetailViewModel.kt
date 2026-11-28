@@ -10,6 +10,11 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.waypoint.core.data.repository.FlightRepository
 import dev.waypoint.core.data.repository.ReferenceRepository
 import dev.waypoint.core.data.repository.SettingsRepository
+import dev.waypoint.core.data.repository.TripRepository
+import dev.waypoint.core.data.repository.TripWithFlights
+import dev.waypoint.core.domain.share.ShareText
+import dev.waypoint.core.domain.trips.Connection
+import dev.waypoint.core.domain.trips.Connections
 import dev.waypoint.core.data.tracking.RefreshOutcome
 import dev.waypoint.core.data.tracking.SkipReason
 import dev.waypoint.core.data.tracking.TrackingController
@@ -41,13 +46,18 @@ data class FlightDetailUiState(
     val homeZone: ZoneId? = null,
     val refreshing: Boolean = false,
     val deleted: Boolean = false,
-)
+    val connections: List<Connection> = emptyList(),
+    val trips: List<TripWithFlights> = emptyList(),
+) {
+    val trip: TripWithFlights? get() = item?.flight?.tripId?.let { id -> trips.firstOrNull { it.trip.id == id } }
+}
 
 @HiltViewModel(assistedFactory = FlightDetailViewModel.Factory::class)
 class FlightDetailViewModel @AssistedInject constructor(
     @Assisted private val flightId: Long,
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
+    private val tripRepo: TripRepository,
     settings: SettingsRepository,
     private val tracking: TrackingController,
 ) : ViewModel() {
@@ -71,9 +81,15 @@ class FlightDetailViewModel @AssistedInject constructor(
         flights.observeEvents(flightId),
         aircraft,
         combine(settings.settings, settings.profile) { s, p -> s to p },
-        combine(refreshing, deleted) { r, d -> r to d },
-    ) { item, events, type, (s, p), (r, d) ->
-        FlightDetailUiState(false, item, events, type, s.use24HourClock, p.homeTimeZone, r, d)
+        combine(refreshing, deleted, flights.observeFlights(), tripRepo.observeTrips()) { r, d, all, trips -> Extras(r, d, all, trips) },
+    ) { item, events, type, (s, p), x ->
+        FlightDetailUiState(
+            loading = false, item = item, events = events, aircraft = type,
+            use24Hour = s.use24HourClock, homeZone = p.homeTimeZone,
+            refreshing = x.refreshing, deleted = x.deleted,
+            connections = Connections.forFlight(flightId, x.all.filterNot { it.flight.isHistorical }.map { it.flight }),
+            trips = x.trips,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
 
     fun refresh() {
@@ -102,4 +118,11 @@ class FlightDetailViewModel @AssistedInject constructor(
     }
 
     fun messageShown() { _messages.value = null }
+
+    fun shareText(): String? = state.value.item?.flight?.let { ShareText.build(it, state.value.use24Hour) }
+
+    fun assignTrip(tripId: Long?) = viewModelScope.launch { tripRepo.assign(flightId, tripId) }
+    fun createTrip(name: String) = viewModelScope.launch { tripRepo.createAndAssign(name, flightId) }
+
+    private data class Extras(val refreshing: Boolean, val deleted: Boolean, val all: List<FlightWithBooking>, val trips: List<TripWithFlights>)
 }

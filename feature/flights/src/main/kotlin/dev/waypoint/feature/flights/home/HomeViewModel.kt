@@ -8,7 +8,11 @@ import dev.waypoint.core.data.repository.SettingsRepository
 import dev.waypoint.core.data.repository.UsageRepository
 import dev.waypoint.core.data.tracking.RefreshOutcome
 import dev.waypoint.core.data.tracking.TrackingController
+import dev.waypoint.core.common.time.Countdown
+import dev.waypoint.core.data.repository.TripRepository
+import dev.waypoint.core.data.repository.TripWithFlights
 import dev.waypoint.core.domain.budget.BudgetLevel
+import dev.waypoint.core.domain.trips.Connections
 import dev.waypoint.core.model.FlightWithBooking
 import java.time.Duration
 import java.time.Instant
@@ -30,7 +34,11 @@ data class HomeUiState(
     val use24Hour: Boolean = false,
     val homeZone: ZoneId? = null,
     val refreshing: Boolean = false,
+    /** Extra context line per flight id: trip leg / connection. */
+    val context: Map<Long, ContextLine> = emptyMap(),
 )
+
+data class ContextLine(val text: String, val warning: Boolean)
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
@@ -38,6 +46,7 @@ class HomeViewModel @Inject constructor(
     settings: SettingsRepository,
     usage: UsageRepository,
     private val tracking: TrackingController,
+    private val tripRepo: TripRepository,
 ) : ViewModel() {
 
     private val refreshing = MutableStateFlow(false)
@@ -47,8 +56,8 @@ class HomeViewModel @Inject constructor(
         settings.settings,
         settings.profile,
         usage.observeBudget(),
-        refreshing,
-    ) { all, s, profile, budget, isRefreshing ->
+        combine(refreshing, tripRepo.observeTrips()) { r, t -> r to t },
+    ) { all, s, profile, budget, (isRefreshing, trips) ->
         val now = Instant.now()
         val tracked = all.filterNot { it.flight.isHistorical } // logged history lives in the logbook
         val (done, active) = tracked.partition { isFinished(it, now) }
@@ -61,6 +70,7 @@ class HomeViewModel @Inject constructor(
             use24Hour = s.use24HourClock,
             homeZone = profile.homeTimeZone,
             refreshing = isRefreshing,
+            context = contextLines(active, trips),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -77,6 +87,30 @@ class HomeViewModel @Inject constructor(
                 refreshing.value = false
             }
         }
+    }
+
+    private fun contextLines(active: List<FlightWithBooking>, trips: List<TripWithFlights>): Map<Long, ContextLine> {
+        val out = mutableMapOf<Long, ContextLine>()
+        val connections = Connections.find(active.map { it.flight })
+        for (c in connections) {
+            val tight = c.isTight(Connections.DEFAULT_TIGHT)
+            val text = when {
+                c.isMissed -> "Connection to ${c.outbound.label} at ${c.airportCode} looks missed"
+                else -> "Then ${c.outbound.label} · ${Countdown.formatDuration(c.time)} at ${c.airportCode}" + if (tight) " · tight" else ""
+            }
+            out[c.inbound.id] = ContextLine(text, tight || c.isMissed)
+        }
+        for (t in trips) {
+            val legs = t.legs
+            if (legs.size < 2) continue
+            legs.forEachIndexed { i, l ->
+                if (l.flight.id in out) return@forEachIndexed
+                val last = legs.last().flight
+                val ends = last.live.arrival.best?.let { " · arrive ${last.destination.code} in ${Countdown.format(Duration.between(Instant.now(), it))}" }.orEmpty()
+                out[l.flight.id] = ContextLine("${t.trip.name} · leg ${i + 1} of ${legs.size}$ends", false)
+            }
+        }
+        return out
     }
 
     private fun isFinished(item: FlightWithBooking, now: Instant): Boolean {

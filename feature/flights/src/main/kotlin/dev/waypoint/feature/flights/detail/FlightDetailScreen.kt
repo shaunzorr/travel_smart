@@ -16,6 +16,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -89,6 +93,9 @@ internal fun FlightDetailRoute(
         onRefresh = viewModel::refresh,
         onSaveBooking = { draft -> viewModel.saveBooking(draft.toBooking(flightId, state.item?.booking)) },
         onDelete = viewModel::delete,
+        onShare = viewModel::shareText,
+        onAssignTrip = viewModel::assignTrip,
+        onCreateTrip = viewModel::createTrip,
     )
 }
 
@@ -102,7 +109,13 @@ internal fun FlightDetailScreen(
     onRefresh: () -> Unit,
     onSaveBooking: (BookingDraft) -> Unit,
     onDelete: () -> Unit,
+    onShare: () -> String?,
+    onAssignTrip: (Long?) -> Unit,
+    onCreateTrip: (String) -> Unit,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var menu by remember { mutableStateOf(false) }
+    var pickingTrip by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
     val haptics = rememberHaptics()
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -122,8 +135,28 @@ internal fun FlightDetailScreen(
                     if (item?.flight?.isHistorical != true) {
                         IconButton(onClick = { haptics.tick(); onRefresh() }) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
                     }
+                    IconButton(onClick = { onShare()?.let { FlightActions.share(context, it) } }) { Icon(Icons.Rounded.Share, contentDescription = "Share status") }
                     IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, contentDescription = "Edit booking") }
-                    IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete flight") }
+                    androidx.compose.foundation.layout.Box {
+                        IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, contentDescription = "More") }
+                        androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Add to calendar") },
+                                leadingIcon = { Icon(Icons.Rounded.CalendarMonth, null) },
+                                onClick = { menu = false; item?.let { FlightActions.addToCalendar(context, it) } },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (item?.flight?.tripId != null) "Change trip" else "Add to trip") },
+                                leadingIcon = { Icon(Icons.Rounded.Luggage, null) },
+                                onClick = { menu = false; pickingTrip = true },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Delete flight") },
+                                leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null) },
+                                onClick = { menu = false; confirmDelete = true },
+                            )
+                        }
+                    }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = WaypointTheme.colors.background),
             )
@@ -147,6 +180,9 @@ internal fun FlightDetailScreen(
                 Button(onClick = { haptics.confirm(); onSaveBooking(draft); editing = false }, modifier = Modifier.fillMaxWidth()) { Text("Save") }
             }
         }
+    }
+    if (pickingTrip && item != null) {
+        TripPicker(state, onDismiss = { pickingTrip = false }, onAssign = { onAssignTrip(it); pickingTrip = false }, onCreate = { onCreateTrip(it); pickingTrip = false })
     }
     if (confirmDelete) {
         AlertDialog(
@@ -203,6 +239,9 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
                     Text("Updated ${times.localWithDay(it, times.homeZone)}", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
                 }
             }
+        }
+        if (state.trip != null || state.connections.isNotEmpty()) {
+            item("trip") { TripCard(state, f.id, times) }
         }
         item("departure") {
             EndpointCard("Departure", f.origin, live.departure, live.departureTerminal, live.departureGate, belt = null, times = times)

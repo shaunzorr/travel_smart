@@ -65,6 +65,27 @@ class EventNotifier @Inject constructor(
         return shown
     }
 
+    /** A delay squeezed a connection below the threshold (or made it look missed). */
+    fun notifyConnection(c: dev.waypoint.core.domain.trips.Connection) {
+        if (!canPost()) return
+        val text = if (c.isMissed) {
+            "${c.inbound.label} now arrives after ${c.outbound.label} departs. Your connection at ${c.airportCode} looks missed — contact the airline."
+        } else {
+            "Only ${dev.waypoint.core.common.time.Countdown.formatDuration(c.time)} to connect at ${c.airportCode} from ${c.inbound.label} to ${c.outbound.label}."
+        }
+        val n = NotificationCompat.Builder(context, NotificationChannels.CONNECTIONS)
+            .setSmallIcon(R.drawable.ic_stat_waypoint)
+            .setContentTitle(if (c.isMissed) "Connection at risk" else "Tight connection")
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setAutoCancel(true)
+            .setContentIntent(FlightIntents.openFlight(context, c.outbound.id))
+            .build()
+        runCatching { NotificationManagerCompat.from(context).notify(CONNECTION_ID_BASE + c.outbound.id.toInt(), n) }
+    }
+
+    private companion object { const val CONNECTION_ID_BASE = 500_000 }
+
     private fun canPost(): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED

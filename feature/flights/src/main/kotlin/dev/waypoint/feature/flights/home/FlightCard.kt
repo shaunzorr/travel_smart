@@ -28,7 +28,14 @@ import dev.waypoint.core.ui.TimeDisplay
 import java.time.Duration
 
 @Composable
-internal fun FlightCard(item: FlightWithBooking, times: TimeDisplay, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+internal fun FlightCard(
+    item: FlightWithBooking,
+    times: TimeDisplay,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    context: ContextLine? = null,
+) {
     val f = item.flight
     val live = f.live
     val status = StatusSummaries.of(live)
@@ -62,6 +69,14 @@ internal fun FlightCard(item: FlightWithBooking, times: TimeDisplay, onClick: ()
             InfoTile("Gate", live.departureGate)
             InfoTile("Seat", item.booking?.seat)
             InfoTile("Ref", item.booking?.bookingReference)
+        }
+        if (context != null && !compact) {
+            Spacer(Modifier.height(Spacing.sm))
+            Text(
+                context.text,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (context.warning) WaypointTheme.colors.statusMinorDelay else WaypointTheme.colors.textSecondary,
+            )
         }
         if (live.inbound != null && !live.hasDeparted && !compact) {
             Spacer(Modifier.height(Spacing.md))

@@ -24,6 +24,7 @@ import dev.waypoint.core.model.FlightEventType.TERMINAL_CHANGE
 /** One channel per event type so each can be tuned (or silenced) in system settings. */
 object NotificationChannels {
     const val LIVE = "live_tracking"
+    const val CONNECTIONS = "tight_connections"
     private const val GROUP_CHANGES = "flight_changes"
     private const val GROUP_AIRCRAFT = "aircraft"
 
@@ -66,6 +67,8 @@ object NotificationChannels {
         )
         val channels = FlightEventType.entries.map { t ->
             NotificationChannel(idFor(t), label(t), importance(t)).apply { group = group(t) }
+        } + NotificationChannel(CONNECTIONS, "Tight connections", NotificationManager.IMPORTANCE_HIGH).apply {
+            group = GROUP_CHANGES
         } + NotificationChannel(LIVE, "Live departure countdown", NotificationManager.IMPORTANCE_LOW).apply {
             description = "Ongoing notification during the final hours before departure"
             setShowBadge(false)

@@ -39,6 +39,9 @@ interface FlightDao {
     @Query("DELETE FROM flights WHERE id = :id")
     suspend fun delete(id: Long)
 
+    @Query("UPDATE flights SET trip_id = :tripId WHERE id = :id")
+    suspend fun setTrip(id: Long, tripId: Long?)
+
     @Query("UPDATE flights SET last_polled_at = :at WHERE id = :id")
     suspend fun markPolled(id: Long, at: Long)
 
