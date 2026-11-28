@@ -104,6 +104,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             RemindersSection(state, vm)
             DataSourcesSection(state, vm)
             BackupSection()
+            CreditsSection()
             SystemSection()
             Text(
                 "Waypoint has no server and no account. Flights, bookings and keys stay on this phone; " +
@@ -306,6 +307,21 @@ private fun DataSourcesSection(state: SettingsUiState, vm: SettingsViewModel) {
         Text("Open-Meteo, free, no account. Sends only the airport's coordinates.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
         SwitchRow("Airline logos", state.settings.showAirlineLogos, vm::setShowLogos)
         Text("Downloaded from Google's public logo CDN (reveals which airlines you view). Off = offline monograms.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+    }
+}
+
+@Composable
+private fun CreditsSection() {
+    SectionCard(title = "Data & credits") {
+        listOf(
+            "Flight data: FlightAware AeroAPI (your key)",
+            "Weather: Open-Meteo.com, CC BY 4.0",
+            "Airlines: OpenFlights.org, Open Database License (ODbL)",
+            "Airports: OurAirports, public domain",
+            "Map outlines: Natural Earth, public domain",
+            "Satellite imagery: NASA Blue Marble via NASA GIBS",
+            "Time zones: timezone-boundary-builder (ODbL) via timezonefinder",
+        ).forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary) }
     }
 }
 

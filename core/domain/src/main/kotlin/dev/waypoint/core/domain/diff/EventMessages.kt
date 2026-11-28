@@ -46,6 +46,11 @@ internal class EventMessages(private val snap: FlightSnapshot, config: DiffConfi
         }
     }
 
+    fun arrivalDelay(newArrival: Instant, vsSchedule: Duration?): String {
+        val late = vsSchedule?.takeIf { it.toMinutes() >= 1 }?.let { " (${Countdown.formatDuration(it)} late)" }.orEmpty()
+        return "$label still departs on time but now lands ${arr(newArrival)}$late"
+    }
+
     fun departed(at: Instant?) = if (at != null) "$label departed at ${dep(at)}" else "$label has departed"
 
     fun landed(at: Instant?, terminal: String?, belt: String?): String {

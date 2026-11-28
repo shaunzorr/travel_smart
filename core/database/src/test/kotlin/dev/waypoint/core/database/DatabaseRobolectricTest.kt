@@ -49,6 +49,10 @@ class DatabaseRobolectricTest {
         assertThat(dao.searchAirports("MANILA", 5).map { it.iata }).contains("MNL")
         assertThat(dao.searchAirports("SIN", 5).first().iata).isEqualTo("SIN")
         assertThat(dao.aircraftType("A321")!!.layout).isEqualTo("3-3")
+        assertThat(dao.airline("PR")!!.name).isEqualTo("Philippine Airlines")
+        assertThat(dao.airline("PAL")!!.iata).isEqualTo("PR")
+        assertThat(dao.airline("SQ")!!.name).isEqualTo("Singapore Airlines") // not the cargo arm
+        assertThat(dao.majorAirportsIn(-40.0, 20.0, 100.0, 130.0, ).map { it.iata }).containsAtLeast("PER", "MNL", "SIN")
         db.close()
     }
 

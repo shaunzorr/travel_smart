@@ -41,7 +41,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** Airport coordinates for the map and position estimate. */
-data class FlightGeo(val origin: LatLon, val destination: LatLon)
+data class FlightGeo(val origin: LatLon, val destination: LatLon, val labels: List<dev.waypoint.core.ui.map.MapLabel> = emptyList())
 
 data class EndpointWeather(val departure: WeatherForecast? = null, val arrival: WeatherForecast? = null)
 
@@ -161,7 +161,14 @@ class FlightDetailViewModel @AssistedInject constructor(
                     if (f == null) return@collect
                     val o = reference.airport(f.origin.code)
                     val d = reference.airport(f.destination.code)
-                    if (o != null && d != null) geo.value = FlightGeo(LatLon(o.latitude, o.longitude), LatLon(d.latitude, d.longitude))
+                    if (o != null && d != null) {
+                        val cities = reference.majorCitiesAround(listOf(o.latitude, d.latitude), listOf(o.longitude, d.longitude))
+                        geo.value = FlightGeo(
+                            LatLon(o.latitude, o.longitude),
+                            LatLon(d.latitude, d.longitude),
+                            dev.waypoint.core.ui.map.MapLabels.build(listOf(o, d), cities),
+                        )
+                    }
                     if (!f.isHistorical && !f.live.hasLanded) {
                         weather.value = EndpointWeather(
                             departure = f.live.departure.best?.let { weatherRepo.forecast(f.origin, it) },

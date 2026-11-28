@@ -2,6 +2,7 @@ package dev.waypoint.core.domain.diff
 
 import dev.waypoint.core.model.FlightEventType
 import dev.waypoint.core.model.FlightEventType.AIRCRAFT_SWAP
+import dev.waypoint.core.model.FlightEventType.ARRIVAL_DELAY
 import dev.waypoint.core.model.FlightEventType.BAGGAGE_BELT
 import dev.waypoint.core.model.FlightEventType.BOARDING
 import dev.waypoint.core.model.FlightEventType.CANCELLED
@@ -157,7 +158,7 @@ internal class SnapshotDiffer(private val config: DiffConfig) {
             if (announced == null) return emptyList<DetectedEvent>() to baseline.copy(departure = current)
             val change = Duration.between(announced, current)
             val event = timingEvent(change, announced, current, next.departure.delay, departure = true, msg)
-                ?: return emptyList<DetectedEvent>() to baseline
+                ?: return arrivalOnlyDelay(prev, next, baseline, msg)
             return listOf(event) to baseline.copy(departure = current, arrival = next.arrival.best ?: baseline.arrival)
         }
         // Airborne: only the arrival estimate matters. Never report a delay on the poll
@@ -171,6 +172,30 @@ internal class SnapshotDiffer(private val config: DiffConfig) {
         val event = timingEvent(change, announced, current, next.arrival.delay, departure = false, msg)
             ?: return emptyList<DetectedEvent>() to baseline.copy(departure = next.departure.best ?: baseline.departure)
         return listOf(event) to baseline.copy(arrival = current, departure = next.departure.best ?: baseline.departure)
+    }
+
+    /**
+     * Departure unchanged but the arrival estimate slipped by >= threshold: a different flag from
+     * DELAY, since the user still needs to be at the gate on time.
+     */
+    private fun arrivalOnlyDelay(
+        prev: FlightLiveData,
+        next: FlightLiveData,
+        baseline: TrackingBaseline,
+        msg: EventMessages,
+    ): Pair<List<DetectedEvent>, TrackingBaseline> {
+        val announced = baseline.arrival ?: prev.arrival.best
+        val current = next.arrival.best ?: return emptyList<DetectedEvent>() to baseline
+        if (announced == null) return emptyList<DetectedEvent>() to baseline.copy(arrival = current)
+        val change = Duration.between(announced, current)
+        return when {
+            change >= threshold -> listOf(
+                DetectedEvent(ARRIVAL_DELAY, announced.toString(), current.toString(), msg.arrivalDelay(current, next.arrival.delay)),
+            ) to baseline.copy(arrival = current)
+            // Recovering arrival estimates update silently (no good-news spam before departure).
+            change <= threshold.negated() -> emptyList<DetectedEvent>() to baseline.copy(arrival = current)
+            else -> emptyList<DetectedEvent>() to baseline
+        }
     }
 
     private fun timingEvent(

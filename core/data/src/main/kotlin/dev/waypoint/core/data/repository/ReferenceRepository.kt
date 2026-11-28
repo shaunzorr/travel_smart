@@ -25,6 +25,26 @@ class ReferenceRepository @Inject constructor(private val dao: ReferenceDao) {
         return candidates.map { it to dev.waypoint.core.common.geo.GeoMath.greatCircleKm(lat, lon, it.latitude, it.longitude) }.minByOrNull { it.second }
     }
 
+    /** Distinct major cities around a set of points, for map place names (offline). */
+    suspend fun majorCitiesAround(lats: List<Double>, lons: List<Double>, padDeg: Double = 25.0): List<Airport> {
+        if (lats.isEmpty()) return emptyList()
+        return dao.majorAirportsIn(lats.min() - padDeg, lats.max() + padDeg, lons.min() - padDeg, lons.max() + padDeg)
+            .map { it.toModel() }
+            .filter { !it.city.isNullOrBlank() }
+            .distinctBy { it.city!!.substringBefore('(').substringBefore('/').trim() }
+    }
+
+    private val airlineNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** "Philippine Airlines" for "PR"/"PAL"; null when unknown. Cached (cards ask often). */
+    suspend fun airlineName(code: String?): String? {
+        val c = code?.trim()?.uppercase()?.takeIf { it.isNotEmpty() } ?: return null
+        airlineNames[c]?.let { return it.ifEmpty { null } }
+        val name = dao.airline(c)?.name
+        airlineNames[c] = name.orEmpty()
+        return name
+    }
+
     suspend fun aircraftType(icao: String?): AircraftType? = icao?.let { dao.aircraftType(it.uppercase())?.toModel() }
 
     suspend fun point(code: String): AirportPoint? = airport(code)?.toPoint()

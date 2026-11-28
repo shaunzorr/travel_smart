@@ -120,12 +120,12 @@ internal fun HomeScreen(
                     }
                 }
                 items(state.upcoming, key = { it.flight.id }) { item ->
-                    FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, modifier = Modifier.animateItem(), context = state.context[item.flight.id], showLogo = state.showLogos)
+                    FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, modifier = Modifier.animateItem(), context = state.context[item.flight.id], showLogo = state.showLogos, airlineName = state.airlineNames[item.flight.id])
                 }
                 if (state.recent.isNotEmpty()) {
                     item(key = "recent-header") { Overline("Recent", modifier = Modifier.padding(top = Spacing.lg)) }
                     items(state.recent, key = { "r" + it.flight.id }) { item ->
-                        FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, compact = true, modifier = Modifier.animateItem(), showLogo = state.showLogos)
+                        FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, compact = true, modifier = Modifier.animateItem(), showLogo = state.showLogos, airlineName = state.airlineNames[item.flight.id])
                     }
                 }
             }

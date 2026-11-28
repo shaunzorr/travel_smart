@@ -5,6 +5,8 @@ import java.time.Instant
 enum class FlightEventType {
     DELAY,
     EARLY,
+    /** Departs on time but the arrival estimate moved later (e.g. longer routing, headwinds). */
+    ARRIVAL_DELAY,
     GATE_ASSIGNED,
     GATE_CHANGE,
     TERMINAL_CHANGE,

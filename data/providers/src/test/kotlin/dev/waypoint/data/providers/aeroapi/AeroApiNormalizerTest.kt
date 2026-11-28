@@ -115,6 +115,27 @@ class AeroApiNormalizerTest {
         assertThat(f.live.baggageBelt).isNull()
     }
 
+    @Test fun `runway-only estimate is not mistaken for a delay`() = runTest {
+        // Gate schedule 15:55, runway schedule 16:10; only a runway estimate (16:10) is known.
+        val dto = flights("flights_pr218_scheduled.json")[0].copy(estimatedOut = null, estimatedOff = "2026-03-10T16:10:00Z", status = "Scheduled / Delayed")
+        val f = normalizer.flight(dto)!!
+        assertThat(f.live.departure.estimated).isEqualTo(Instant.parse("2026-03-10T15:55:00Z"))
+        assertThat(f.live.status).isEqualTo(FlightStatus.SCHEDULED)
+    }
+
+    @Test fun `late arrival with on-time departure is not DELAYED`() = runTest {
+        val dto = flights("flights_pr218_scheduled.json")[0].copy(estimatedIn = "2026-03-10T21:50:00Z", status = "Scheduled / Delayed")
+        val f = normalizer.flight(dto)!!
+        assertThat(f.live.status).isEqualTo(FlightStatus.SCHEDULED)
+        assertThat(f.live.arrival.delay!!.toMinutes()).isEqualTo(30)
+    }
+
+    @Test fun `runway arrival estimate is shifted by scheduled taxi-in`() = runTest {
+        // scheduled_on 21:10, scheduled_in 21:20 (10 min taxi); estimated_on 21:30 -> gate 21:40.
+        val dto = flights("flights_pr218_scheduled.json")[0].copy(estimatedIn = null, estimatedOn = "2026-03-10T21:30:00Z")
+        assertThat(normalizer.flight(dto)!!.live.arrival.estimated).isEqualTo(Instant.parse("2026-03-10T21:40:00Z"))
+    }
+
     @Test fun `malformed timestamps are ignored`() {
         assertThat(AeroApiNormalizer.time("not-a-time")).isNull()
         assertThat(AeroApiNormalizer.time(null)).isNull()

@@ -11,7 +11,11 @@ import dev.waypoint.core.model.Airport
 import dev.waypoint.core.ui.map.FlightMap
 import dev.waypoint.core.ui.map.MapRoute
 
-data class RouteMapData(val airports: List<Airport>, val routes: List<Pair<Airport, Airport>>)
+data class RouteMapData(
+    val airports: List<Airport>,
+    val routes: List<Pair<Airport, Airport>>,
+    val labels: List<dev.waypoint.core.ui.map.MapLabel> = emptyList(),
+)
 
 @Composable
 internal fun RouteMapCard(data: RouteMapData) {
@@ -19,7 +23,7 @@ internal fun RouteMapCard(data: RouteMapData) {
     val points = remember(data) { data.airports.map { LatLon(it.latitude, it.longitude) } }
     val routes = remember(data) { data.routes.map { (a, b) -> MapRoute(LatLon(a.latitude, a.longitude), LatLon(b.latitude, b.longitude)) } }
     SectionCard(title = "Route map") {
-        FlightMap(points, routes)
+        FlightMap(points, routes, labels = data.labels)
         Text("${data.airports.size} airports · ${data.routes.size} routes · pinch to zoom", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
     }
 }

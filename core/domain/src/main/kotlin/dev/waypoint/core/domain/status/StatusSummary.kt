@@ -6,7 +6,7 @@ import dev.waypoint.core.model.FlightStatus
 import java.time.Duration
 
 /** Short, colour-codable status shared by cards, notifications and share text. */
-enum class StatusTone { NEUTRAL, ON_TIME, MINOR_DELAY, MAJOR_DELAY, CANCELLED, IN_AIR, DONE }
+enum class StatusTone { NEUTRAL, ON_TIME, ARRIVING_LATE, MINOR_DELAY, MAJOR_DELAY, CANCELLED, IN_AIR, DONE }
 
 data class StatusSummary(val label: String, val tone: StatusTone)
 
@@ -34,7 +34,11 @@ object StatusSummaries {
             live.status == FlightStatus.BOARDING -> StatusSummary("Boarding", StatusTone.ON_TIME)
             else -> {
                 val d = live.departure.delay
+                val a = live.arrival.delay
                 when {
+                    // On-time departure, late landing: you still need to be at the gate on time.
+                    (d == null || d < Duration.ofMinutes(5)) && a != null && a > ON_TIME ->
+                        StatusSummary("Lands ${Countdown.formatDuration(a)} late", StatusTone.ARRIVING_LATE)
                     d == null -> StatusSummary("Scheduled", StatusTone.NEUTRAL)
                     d >= MAJOR -> StatusSummary("Delayed ${Countdown.formatDuration(d)}", StatusTone.MAJOR_DELAY)
                     d >= Duration.ofMinutes(5) -> StatusSummary("Delayed ${Countdown.formatDuration(d)}", StatusTone.MINOR_DELAY)

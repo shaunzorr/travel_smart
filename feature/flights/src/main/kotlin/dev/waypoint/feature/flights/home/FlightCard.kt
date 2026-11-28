@@ -1,34 +1,53 @@
 package dev.waypoint.feature.flights.home
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Flight
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import dev.waypoint.core.common.time.Countdown
-import dev.waypoint.core.designsystem.component.CountdownText
-import dev.waypoint.core.designsystem.component.InfoTile
-import dev.waypoint.core.designsystem.component.Overline
-import dev.waypoint.core.designsystem.component.RouteHeader
+import dev.waypoint.core.common.time.ZoneMath
 import dev.waypoint.core.designsystem.component.SectionCard
 import dev.waypoint.core.designsystem.component.StatusPill
 import dev.waypoint.core.designsystem.component.color
+import dev.waypoint.core.designsystem.component.rememberNow
 import dev.waypoint.core.designsystem.theme.Spacing
+import dev.waypoint.core.designsystem.theme.WaypointTextStyles
 import dev.waypoint.core.designsystem.theme.WaypointTheme
+import dev.waypoint.core.domain.ident.FlightIdentParser
 import dev.waypoint.core.domain.status.StatusSummaries
+import dev.waypoint.core.model.AirportPoint
 import dev.waypoint.core.model.FlightWithBooking
-import dev.waypoint.core.ui.TimeDisplay
 import dev.waypoint.core.ui.AirlineBadge
-import androidx.compose.foundation.layout.width
+import dev.waypoint.core.ui.TimeDisplay
 import java.time.Duration
 
+/**
+ * Compact boarding-pass style card:
+ *  [logo] PR218 · Philippine Airlines            [status]
+ *  11:55 PM          ——✈—— 5h 25m          5:20 AM +1
+ *  PER Perth                                MNL Manila
+ *  Perth Airport                       Ninoy Aquino Intl
+ *  Departs in 2h 14m                 T1 · Gate 52 · 23A
+ */
 @Composable
 internal fun FlightCard(
     item: FlightWithBooking,
@@ -38,6 +57,7 @@ internal fun FlightCard(
     compact: Boolean = false,
     context: ContextLine? = null,
     showLogo: Boolean = false,
+    airlineName: String? = null,
 ) {
     val f = item.flight
     val live = f.live
@@ -47,64 +67,112 @@ internal fun FlightCard(
     val block = if (dep != null && arr != null) Countdown.formatDuration(Duration.between(dep, arr)) else null
 
     SectionCard(modifier = modifier, onClick = onClick, accent = if (live.isCancelled) status.tone.color() else null) {
+        // Header: airline + flight + status
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            AirlineBadge(
-                (f.operatingIdent?.let { dev.waypoint.core.domain.ident.FlightIdentParser.parse(it)?.airlineIata } ?: f.ident?.airlineIata),
-                showLogo = showLogo,
-            )
-            Spacer(Modifier.width(Spacing.md))
+            val airlineCode = f.operatingIdent?.let { FlightIdentParser.parse(it)?.airlineIata } ?: f.ident?.airlineIata
+            AirlineBadge(airlineCode, showLogo = showLogo, size = 30.dp)
+            Spacer(Modifier.width(Spacing.sm))
             Column(Modifier.weight(1f)) {
-                Text(f.label, style = MaterialTheme.typography.titleMedium)
-                val date = dep?.let { times.day(it, f.origin.timeZone) } ?: f.localDepartureDate.toString()
                 Text(
-                    date + (f.operatingIdent?.let { " · operated by $it" } ?: ""),
+                    f.label + (airlineName?.let { " · $it" } ?: ""),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    (dep?.let { times.day(it, f.origin.timeZone) } ?: f.localDepartureDate.toString()) +
+                        (f.operatingIdent?.let { " · operated by $it" } ?: ""),
                     style = MaterialTheme.typography.bodySmall,
-                    color = WaypointTheme.colors.textSecondary,
+                    color = WaypointTheme.colors.textTertiary,
+                    maxLines = 1,
                 )
             }
             StatusPill(status)
         }
-        Spacer(Modifier.height(Spacing.lg))
-        RouteHeader(f.origin.code, f.origin.displayCity, f.destination.code, f.destination.displayCity, block)
-        if (!compact && dep != null && !live.hasDeparted && !live.isCancelled) {
-            Spacer(Modifier.height(Spacing.lg))
-            Overline("Departs in")
-            CountdownText(dep)
-        }
         Spacer(Modifier.height(Spacing.md))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            InfoTile("Departs", dep?.let { times.local(it, f.origin.timeZone) }, Modifier.weight(1.3f))
-            InfoTile("Terminal", live.departureTerminal, Modifier.weight(1f))
-            InfoTile("Gate", live.departureGate, Modifier.weight(0.8f))
-        }
-        val b = item.booking
-        if (!compact && (b?.seat != null || b?.bookingReference != null)) {
-            Spacer(Modifier.height(Spacing.sm))
-            Row(Modifier.fillMaxWidth()) {
-                InfoTile("Seat", b.seat, Modifier.weight(1.3f))
-                InfoTile("Booking ref", b.bookingReference, Modifier.weight(1.8f))
+
+        // Route: both ends with times, codes, cities and airport names
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Endpoint(f.origin, dep?.let { times.local(it, f.origin.timeZone) }, dayShift = null, alignEnd = false, modifier = Modifier.weight(1f))
+            Column(Modifier.padding(top = 4.dp).width(72.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(16.dp)) {
+                    HorizontalDivider(color = WaypointTheme.colors.outline)
+                    Icon(Icons.Rounded.Flight, null, tint = WaypointTheme.colors.accent, modifier = Modifier.size(16.dp).rotate(90f))
+                }
+                block?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = WaypointTheme.colors.textTertiary) }
             }
+            val shift = if (dep != null && arr != null) ZoneMath.dayShift(dep, f.origin.timeZone, arr, f.destination.timeZone) else 0
+            Endpoint(f.destination, arr?.let { times.local(it, f.destination.timeZone) }, dayShift = shift.takeIf { it != 0L }, alignEnd = true, modifier = Modifier.weight(1f))
         }
-        if (context != null && !compact) {
+
+        if (!compact) {
             Spacer(Modifier.height(Spacing.sm))
-            Text(
-                context.text,
-                style = MaterialTheme.typography.bodySmall,
-                color = if (context.warning) WaypointTheme.colors.statusMinorDelay else WaypointTheme.colors.textSecondary,
-            )
-        }
-        if (live.inbound != null && !live.hasDeparted && !compact) {
-            Spacer(Modifier.height(Spacing.md))
-            HorizontalDivider(color = WaypointTheme.colors.outline)
-            Spacer(Modifier.height(Spacing.sm))
-            val inb = live.inbound!!
-            val eta = inb.arrival.best?.let { times.local(it, f.origin.timeZone) }
-            val label = when {
-                inb.hasLanded -> "Your plane is here (${inb.ident})"
-                inb.hasDeparted -> "Your plane is on its way from ${inb.originCity ?: inb.originCode} · lands ${eta ?: "—"}"
-                else -> "Your plane departs ${inb.originCity ?: inb.originCode} as ${inb.ident}"
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Countdown(item, Modifier.weight(1f))
+                val details = listOfNotNull(
+                    live.departureTerminal?.let { "T$it" },
+                    live.departureGate?.let { "Gate $it" },
+                    item.booking?.seat,
+                ).joinToString(" · ")
+                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.labelLarge, color = WaypointTheme.colors.textSecondary)
             }
-            Text(label, style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.inbound)
+            context?.let {
+                Text(
+                    it.text,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (it.warning) WaypointTheme.colors.statusMinorDelay else WaypointTheme.colors.textTertiary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            live.inbound?.takeIf { !live.hasDeparted }?.let { inb ->
+                val eta = inb.arrival.best?.let { times.local(it, f.origin.timeZone) }
+                Text(
+                    when {
+                        inb.hasLanded -> "Your plane is here (${inb.ident})"
+                        inb.hasDeparted -> "Your plane is inbound from ${inb.originCity ?: inb.originCode} · lands $eta"
+                        else -> "Your plane leaves ${inb.originCity ?: inb.originCode} as ${inb.ident}"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WaypointTheme.colors.inbound,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun Endpoint(a: AirportPoint, time: String?, dayShift: Long?, alignEnd: Boolean, modifier: Modifier) {
+    val align = if (alignEnd) Alignment.End else Alignment.Start
+    val textAlign = if (alignEnd) TextAlign.End else TextAlign.Start
+    Column(modifier, horizontalAlignment = align) {
+        Row(verticalAlignment = Alignment.Top) {
+            Text(time ?: "—", style = WaypointTextStyles.time)
+            dayShift?.let { Text((if (it > 0) "+" else "") + it, style = MaterialTheme.typography.labelSmall, color = WaypointTheme.colors.accent) }
+        }
+        Text("${a.code} ${a.displayCity}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
+        a.name?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = textAlign)
+        }
+    }
+}
+
+@Composable
+private fun Countdown(item: FlightWithBooking, modifier: Modifier) {
+    val live = item.flight.live
+    val now = rememberNow()
+    val dep = live.departure.best
+    val arr = live.arrival.best
+    val text = when {
+        live.isCancelled -> null
+        live.hasLanded -> "Landed"
+        live.hasDeparted && arr != null -> "Lands in " + Countdown.format(Duration.between(now, arr))
+        dep != null && dep.isAfter(now) -> "Departs in " + Countdown.format(Duration.between(now, dep))
+        dep != null -> "Departing"
+        else -> null
+    }
+    Text(text ?: "", style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.accent, modifier = modifier)
+}
+

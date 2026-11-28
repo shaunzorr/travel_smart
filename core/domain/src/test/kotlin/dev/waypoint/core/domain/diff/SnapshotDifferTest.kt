@@ -148,6 +148,29 @@ class SnapshotDifferTest {
         assertThat(types(diffSnapshots(prev, next))).containsExactly(LANDED)
     }
 
+    @Test fun `on-time departure with later arrival is an arrival delay, not a delay`() {
+        val r = diffSnapshots(snap(data()), snap(data(arrEst = SCHED_ARR + mins(25))))
+        assertThat(types(r)).containsExactly(FlightEventType.ARRIVAL_DELAY)
+        assertThat(r.events.single().message).isEqualTo("PR218 still departs on time but now lands 5:45 AM (25m late)")
+        assertThat(r.baseline.arrival).isEqualTo(SCHED_ARR + mins(25))
+    }
+
+    @Test fun `arrival slip below threshold or recovering is silent`() {
+        assertThat(diffSnapshots(snap(data()), snap(data(arrEst = SCHED_ARR + mins(9)))).events).isEmpty()
+        val r = diffSnapshots(
+            snap(data(arrEst = SCHED_ARR + mins(25))),
+            snap(data(arrEst = SCHED_ARR)),
+            TrackingBaseline(SCHED_DEP, SCHED_ARR + mins(25)),
+        )
+        assertThat(r.events).isEmpty()
+        assertThat(r.baseline.arrival).isEqualTo(SCHED_ARR)
+    }
+
+    @Test fun `a real departure delay wins over arrival delay`() {
+        val r = diffSnapshots(snap(data()), snap(data(depEst = SCHED_DEP + mins(30), arrEst = SCHED_ARR + mins(30))))
+        assertThat(types(r)).containsExactly(DELAY)
+    }
+
     // ---- gates & terminals -------------------------------------------------------------
 
     @Test fun `gate assigned`() {

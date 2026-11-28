@@ -32,3 +32,12 @@ data class AircraftTypeEntity(
     val layout: String,
     @ColumnInfo(name = "is_widebody") val isWidebody: Boolean,
 )
+
+/** Active airlines from OpenFlights (ODbL — attributed in Settings → About data). One row per IATA code. */
+@Entity(tableName = "airlines", indices = [Index("icao")])
+data class AirlineEntity(
+    @PrimaryKey val iata: String,
+    val icao: String?,
+    val name: String,
+    val country: String?,
+)

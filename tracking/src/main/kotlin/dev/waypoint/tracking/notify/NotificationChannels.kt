@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.content.Context
 import dev.waypoint.core.model.FlightEventType
 import dev.waypoint.core.model.FlightEventType.AIRCRAFT_SWAP
+import dev.waypoint.core.model.FlightEventType.ARRIVAL_DELAY
 import dev.waypoint.core.model.FlightEventType.BAGGAGE_BELT
 import dev.waypoint.core.model.FlightEventType.BOARDING
 import dev.waypoint.core.model.FlightEventType.CANCELLED
@@ -37,6 +38,7 @@ object NotificationChannels {
     private fun label(type: FlightEventType) = when (type) {
         DELAY -> "Delays"
         EARLY -> "Earlier times"
+        ARRIVAL_DELAY -> "Late arrival (on-time departure)"
         GATE_ASSIGNED -> "Gate assigned"
         GATE_CHANGE -> "Gate changes"
         TERMINAL_CHANGE -> "Terminal changes"

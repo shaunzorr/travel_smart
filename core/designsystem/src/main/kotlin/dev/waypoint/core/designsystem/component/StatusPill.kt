@@ -29,6 +29,7 @@ fun StatusTone.color(): Color {
     return when (this) {
         StatusTone.NEUTRAL -> c.statusNeutral
         StatusTone.ON_TIME -> c.statusOnTime
+        StatusTone.ARRIVING_LATE -> c.statusArrivingLate
         StatusTone.MINOR_DELAY -> c.statusMinorDelay
         StatusTone.MAJOR_DELAY -> c.statusMajorDelay
         StatusTone.CANCELLED -> c.statusCancelled

@@ -50,7 +50,11 @@ object ShareText {
                 l.departureGate?.let { append(" from gate $it") }
                 l.departureTerminal?.let { append(if (l.departureGate != null) ", Terminal $it" else " from Terminal $it") }
                 append(".")
-                arrText?.let { append(" Lands $it.") }
+                arrText?.let { append(" Lands $it") }
+                if (arrText != null) {
+                    lateness(l.arrival.delay?.toMinutes())?.takeIf { delay < ON_TIME_MINUTES && it != "on time" }?.let { append(" ($it)") }
+                    append(".")
+                }
             }
         }
     }

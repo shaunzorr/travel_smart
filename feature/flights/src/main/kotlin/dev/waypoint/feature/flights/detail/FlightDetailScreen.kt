@@ -403,6 +403,7 @@ private fun InboundCard(inb: InboundFlight, myOrigin: AirportPoint, times: TimeD
 private fun eventColor(e: FlightEvent) = when (e.type) {
     FlightEventType.CANCELLED, FlightEventType.DIVERTED -> WaypointTheme.colors.statusCancelled
     FlightEventType.DELAY, FlightEventType.INBOUND_DELAYED -> WaypointTheme.colors.statusMinorDelay
+    FlightEventType.ARRIVAL_DELAY -> WaypointTheme.colors.statusArrivingLate
     FlightEventType.EARLY, FlightEventType.LANDED, FlightEventType.BAGGAGE_BELT -> WaypointTheme.colors.statusOnTime
     FlightEventType.INBOUND_DEPARTED, FlightEventType.INBOUND_LANDED, FlightEventType.AIRCRAFT_SWAP -> WaypointTheme.colors.inbound
     else -> WaypointTheme.colors.accent

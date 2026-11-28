@@ -54,6 +54,7 @@ internal fun RouteCard(f: Flight, geo: FlightGeo, useMiles: Boolean, nearest: su
             points = listOf(geo.origin, geo.destination),
             routes = listOf(MapRoute(geo.origin, geo.destination)),
             plane = estimate?.takeIf { it.phase == FlightPhase.AIRBORNE }?.let { MapPlane(it.position, it.bearing, it.progress) },
+            labels = geo.labels,
             padDegrees = 6.0,
         )
         Spacer(Modifier.height(Spacing.sm))

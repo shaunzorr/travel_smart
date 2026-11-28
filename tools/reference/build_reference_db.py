@@ -27,6 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 SCHEMA_DIR = os.path.join(ROOT, "core/database/schemas/dev.waypoint.core.database.reference.ReferenceDatabase")
 OUT = os.path.join(ROOT, "core/database/src/main/assets/reference.db")
 AIRCRAFT_CSV = os.path.join(ROOT, "tools/reference/aircraft_types.csv")
+AIRLINES_URL = "https://raw.githubusercontent.com/jpatokal/openflights/master/data/airlines.dat"
+AIRLINES_CACHE = os.path.join(ROOT, "tools/reference/cache/airlines.dat")
 AIRPORTS_URL = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
 CACHE = os.path.join(ROOT, "tools/reference/cache/airports.csv")
 SIZE = {"large_airport": 3, "medium_airport": 2, "small_airport": 1}
@@ -45,6 +47,27 @@ def fetch_airports():
             out.write(r.read())
     with open(CACHE, encoding="utf-8") as f:
         return list(csv.DictReader(f))
+
+
+def load_airlines():
+    """OpenFlights airlines.dat (ODbL). Active carriers with a 2-char IATA code, one per code,
+    preferring passenger airlines over cargo/charter divisions that share the code."""
+    if not os.path.exists(AIRLINES_CACHE):
+        with urllib.request.urlopen(AIRLINES_URL, timeout=120) as r, open(AIRLINES_CACHE, "wb") as f:
+            f.write(r.read())
+    best = {}
+    with open(AIRLINES_CACHE, encoding="utf-8") as f:
+        for row in csv.reader(f):
+            if len(row) < 8 or row[7] != "Y":
+                continue
+            name, iata, icao, country = row[1], row[3].strip().upper(), row[4].strip().upper(), row[6]
+            if len(iata) != 2 or not iata.isalnum() or name in ("Unknown", "Private flight"):
+                continue
+            penalty = sum(w in name.lower() for w in ("cargo", "express", "charter", "freight"))
+            rank = (penalty, 0 if len(icao) == 3 else 1, len(name))
+            if iata not in best or rank < best[iata][0]:
+                best[iata] = (rank, (iata, icao if len(icao) == 3 else None, name, None if country in ("\\N", "") else country))
+    return [v[1] for v in best.values()]
 
 
 def main():
@@ -87,10 +110,12 @@ def main():
     with open(AIRCRAFT_CSV) as f:
         types = [(r["icao_code"], r["name"], r["manufacturer"], r["layout"], int(r["is_widebody"])) for r in csv.DictReader(f)]
     db.executemany("INSERT INTO aircraft_types (icao_code, name, manufacturer, layout, is_widebody) VALUES (?,?,?,?,?)", types)
+    airlines = load_airlines()
+    db.executemany("INSERT INTO airlines (iata, icao, name, country) VALUES (?,?,?,?)", airlines)
     db.commit()
     db.execute("VACUUM")
     db.close()
-    print(f"airports={len(rows)} skipped_no_tz={skipped} aircraft_types={len(types)} -> {OUT} ({os.path.getsize(OUT)//1024} KiB)")
+    print(f"airports={len(rows)} skipped_no_tz={skipped} aircraft_types={len(types)} airlines={len(airlines)} -> {OUT} ({os.path.getsize(OUT)//1024} KiB)")
 
 
 if __name__ == "__main__":

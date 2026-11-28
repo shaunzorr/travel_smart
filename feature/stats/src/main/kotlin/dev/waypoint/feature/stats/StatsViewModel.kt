@@ -42,7 +42,9 @@ class StatsViewModel @Inject constructor(private val repo: StatsRepository, priv
     private suspend fun mapData(s: FlightStats): RouteMapData {
         val airports = repo.airports(s.visitedAirportCodes).associateBy { it.code }
         val routes = s.routePairs.mapNotNull { (a, b) -> airports[a]?.let { x -> airports[b]?.let { y -> x to y } } }
-        return RouteMapData(airports.values.toList(), routes)
+        // Visited airports are the labels that matter; no extra cities, the map is busy enough.
+        val labels = airports.values.map { dev.waypoint.core.ui.map.MapLabels.endpoint(it).copy(text = dev.waypoint.core.ui.map.MapLabels.cityName(it), priority = 10) }
+        return RouteMapData(airports.values.toList(), routes, labels)
     }
 
     fun select(p: RangePreset) { preset.value = p }

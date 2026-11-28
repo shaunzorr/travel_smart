@@ -20,6 +20,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import androidx.compose.foundation.layout.padding
+import dev.waypoint.core.designsystem.theme.WaypointTheme
 
 /**
  * Airline identity on cards. A coloured monogram is always drawn (offline, no trademarks);
@@ -42,7 +44,8 @@ fun AirlineBadge(iata: String?, showLogo: Boolean, modifier: Modifier = Modifier
                 contentDescription = "$code logo",
                 contentScale = ContentScale.Fit,
                 onSuccess = { logoLoaded = true },
-                modifier = Modifier.size(size).background(if (logoLoaded) Color.White else Color.Transparent).then(Modifier),
+                // Dark tile matching the app surface (logos are transparent PNGs), not a white box.
+                modifier = Modifier.size(size).background(if (logoLoaded) WaypointTheme.colors.surfaceRaised else Color.Transparent).padding(3.dp),
             )
         }
     }

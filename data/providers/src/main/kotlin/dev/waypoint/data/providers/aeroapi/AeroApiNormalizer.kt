@@ -40,16 +40,8 @@ internal class AeroApiNormalizer(private val directory: AirportDirectory) {
             destination = destination,
             live = FlightLiveData(
                 status = status,
-                departure = EventTimes(
-                    scheduled = time(dto.scheduledOut) ?: time(dto.scheduledOff),
-                    estimated = time(dto.estimatedOut) ?: time(dto.estimatedOff),
-                    actual = time(dto.actualOut) ?: time(dto.actualOff),
-                ),
-                arrival = EventTimes(
-                    scheduled = time(dto.scheduledIn) ?: time(dto.scheduledOn),
-                    estimated = time(dto.estimatedIn) ?: time(dto.estimatedOn),
-                    actual = time(dto.actualIn) ?: time(dto.actualOn),
-                ),
+                departure = departureTimes(dto),
+                arrival = arrivalTimes(dto),
                 actualTakeoff = time(dto.actualOff),
                 actualLanding = time(dto.actualOn),
                 departureTerminal = dto.terminalOrigin.clean(),
@@ -97,17 +89,30 @@ internal class AeroApiNormalizer(private val directory: AirportDirectory) {
         originCode = dto.origin?.codeIata ?: dto.origin?.code,
         originCity = dto.origin?.city,
         status = status(dto),
-        departure = EventTimes(
-            scheduled = time(dto.scheduledOut) ?: time(dto.scheduledOff),
-            estimated = time(dto.estimatedOut) ?: time(dto.estimatedOff),
-            actual = time(dto.actualOut) ?: time(dto.actualOff),
-        ),
-        arrival = EventTimes(
-            scheduled = time(dto.scheduledIn) ?: time(dto.scheduledOn),
-            estimated = time(dto.estimatedIn) ?: time(dto.estimatedOn),
-            actual = time(dto.actualIn) ?: time(dto.actualOn),
-        ),
+        departure = departureTimes(dto),
+        arrival = arrivalTimes(dto),
     )
+
+    /**
+     * Gate (out) times, falling back to runway (off) times. A runway estimate is never compared
+     * with a gate schedule as-is: it's shifted back by the scheduled taxi time, otherwise
+     * normal taxiing (~15 min) shows up as a "delay".
+     */
+    internal fun departureTimes(dto: AeroFlight): EventTimes {
+        val sOut = time(dto.scheduledOut)
+        val sOff = time(dto.scheduledOff)
+        val taxi = if (sOut != null && sOff != null) Duration.between(sOut, sOff) else Duration.ZERO
+        val est = time(dto.estimatedOut) ?: time(dto.estimatedOff)?.let { if (sOut != null) it.minus(taxi) else it }
+        return EventTimes(scheduled = sOut ?: sOff, estimated = est, actual = time(dto.actualOut) ?: time(dto.actualOff))
+    }
+
+    internal fun arrivalTimes(dto: AeroFlight): EventTimes {
+        val sIn = time(dto.scheduledIn)
+        val sOn = time(dto.scheduledOn)
+        val taxi = if (sIn != null && sOn != null) Duration.between(sOn, sIn) else Duration.ZERO
+        val est = time(dto.estimatedIn) ?: time(dto.estimatedOn)?.let { if (sIn != null) it.plus(taxi) else it }
+        return EventTimes(scheduled = sIn ?: sOn, estimated = est, actual = time(dto.actualIn) ?: time(dto.actualOn))
+    }
 
     fun status(dto: AeroFlight): FlightStatus = when {
         dto.cancelled -> FlightStatus.CANCELLED
@@ -121,10 +126,13 @@ internal class AeroApiNormalizer(private val directory: AirportDirectory) {
         else -> FlightStatus.SCHEDULED
     }
 
+    /**
+     * DELAYED means the departure is late. AeroAPI's free-text "Delayed" also covers late
+     * arrivals, so it's only trusted when there are no times to compare.
+     */
     private fun isDelayed(dto: AeroFlight): Boolean {
-        val sched = time(dto.scheduledOut) ?: time(dto.scheduledOff)
-        val est = time(dto.estimatedOut) ?: time(dto.estimatedOff)
-        if (sched != null && est != null) return Duration.between(sched, est) >= DELAYED_STATUS_THRESHOLD
+        val d = departureTimes(dto)
+        if (d.scheduled != null && d.estimated != null) return Duration.between(d.scheduled, d.estimated) >= DELAYED_STATUS_THRESHOLD
         return dto.status?.contains("delayed", ignoreCase = true) == true
     }
 

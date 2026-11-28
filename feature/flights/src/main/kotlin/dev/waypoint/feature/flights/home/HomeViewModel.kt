@@ -37,6 +37,8 @@ data class HomeUiState(
     /** Extra context line per flight id: trip leg / connection. */
     val context: Map<Long, ContextLine> = emptyMap(),
     val showLogos: Boolean = false,
+    /** Airline display name per flight id (bundled OpenFlights data). */
+    val airlineNames: Map<Long, String> = emptyMap(),
 )
 
 data class ContextLine(val text: String, val warning: Boolean)
@@ -48,7 +50,15 @@ class HomeViewModel @Inject constructor(
     usage: UsageRepository,
     private val tracking: TrackingController,
     private val tripRepo: TripRepository,
+    private val reference: dev.waypoint.core.data.repository.ReferenceRepository,
 ) : ViewModel() {
+
+    /** Operating carrier when known — that's who you actually fly with. */
+    private suspend fun airlineName(f: dev.waypoint.core.model.Flight): String? {
+        val op = f.operatingIdent?.let { dev.waypoint.core.domain.ident.FlightIdentParser.parse(it) }
+        val id = op ?: f.ident ?: return null
+        return reference.airlineName(id.airlineIata ?: id.airlineIcao)
+    }
 
     private val refreshing = MutableStateFlow(false)
 
@@ -73,6 +83,7 @@ class HomeViewModel @Inject constructor(
             refreshing = isRefreshing,
             context = contextLines(active, trips),
             showLogos = s.showAirlineLogos,
+            airlineNames = (active + done).mapNotNull { item -> airlineName(item.flight)?.let { item.flight.id to it } }.toMap(),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
