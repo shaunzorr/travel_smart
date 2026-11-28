@@ -30,6 +30,7 @@ class SettingsStore @Inject constructor(
         val quietStart = intPreferencesKey("quiet_start_min")
         val quietEnd = intPreferencesKey("quiet_end_min")
         val use24h = booleanPreferencesKey("use_24h")
+        val useMiles = booleanPreferencesKey("use_miles")
     }
 
     val settings: Flow<AppSettings> = combine(
@@ -51,6 +52,7 @@ class SettingsStore @Inject constructor(
                 end = p[Keys.quietEnd]?.let(::minuteOfDay) ?: d.quietHours.end,
             ),
             use24HourClock = p[Keys.use24h] ?: d.use24HourClock,
+            useMiles = p[Keys.useMiles] ?: d.useMiles,
         )
     }
 
@@ -65,6 +67,9 @@ class SettingsStore @Inject constructor(
     }
     suspend fun setTurnaround(minutes: Int) {
         dataStore.edit { it[Keys.turnaround] = minutes.coerceIn(10, 240) }
+    }
+    suspend fun setUseMiles(enabled: Boolean) {
+        dataStore.edit { it[Keys.useMiles] = enabled }
     }
     suspend fun setUse24Hour(enabled: Boolean) {
         dataStore.edit { it[Keys.use24h] = enabled }

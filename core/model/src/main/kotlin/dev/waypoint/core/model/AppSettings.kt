@@ -8,6 +8,7 @@ data class AppSettings(
     val turnaroundMinutes: Int = 45,
     val quietHours: QuietHours = QuietHours(),
     val use24HourClock: Boolean = false,
+    val useMiles: Boolean = false,
     val hasApiKey: Boolean = false,
 ) {
     companion object {

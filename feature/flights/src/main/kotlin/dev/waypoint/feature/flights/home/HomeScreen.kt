@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FlightTakeoff
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Insights
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,10 +43,12 @@ internal fun HomeRoute(
     onAddFlight: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFlight: (Long) -> Unit,
+    onOpenLogbook: () -> Unit,
+    onOpenStats: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddFlight, onOpenSettings, onOpenFlight, viewModel::refresh)
+    HomeScreen(state, onAddFlight, onOpenSettings, onOpenFlight, onOpenLogbook, onOpenStats, viewModel::refresh)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -54,6 +58,8 @@ internal fun HomeScreen(
     onAddFlight: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFlight: (Long) -> Unit,
+    onOpenLogbook: () -> Unit,
+    onOpenStats: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
@@ -64,6 +70,8 @@ internal fun HomeScreen(
             TopAppBar(
                 title = { Text("Waypoint", style = MaterialTheme.typography.headlineSmall) },
                 actions = {
+                    IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.Insights, contentDescription = "Stats") }
+                    IconButton(onClick = onOpenLogbook) { Icon(Icons.Rounded.History, contentDescription = "Logbook") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = WaypointTheme.colors.background),
@@ -86,7 +94,7 @@ internal fun HomeScreen(
                 EmptyState(
                     icon = Icons.Rounded.FlightTakeoff,
                     title = "No flights yet",
-                    body = "Add a flight by number and date. Everything stays on this phone.",
+                    body = "Add an upcoming flight by number and date, or log past ones (pick a past date) for your stats. Everything stays on this phone.",
                     action = { Button(onClick = onAddFlight) { Text("Add your first flight") } },
                 )
                 return@PullToRefreshBox

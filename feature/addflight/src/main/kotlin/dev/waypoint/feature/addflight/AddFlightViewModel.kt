@@ -33,6 +33,10 @@ data class ManualForm(
     val departureTime: LocalTime = LocalTime.of(9, 0),
     val arrivalTime: LocalTime = LocalTime.of(12, 0),
     val arrivalDayOffset: Int = 0,
+    /** Past flights only: times are optional (stats estimate duration from distance). */
+    val timesKnown: Boolean = true,
+    val aircraftType: String = "",
+    val registration: String = "",
 )
 
 data class AddFlightUiState(
@@ -51,16 +55,26 @@ data class AddFlightUiState(
     val saving: Boolean = false,
     val use24Hour: Boolean = false,
     val savedFlightId: Long? = null,
-)
+    /** Past date and outside the cheap lookup window → history lookup must be confirmed. */
+    val historyLookupCostUsd: Double = 0.0,
+    val confirmHistoryLookup: Boolean = false,
+    /** Shown after "Save & add another". */
+    val lastSavedLabel: String? = null,
+) {
+    val isPast: Boolean get() = date.isBefore(LocalDate.now())
+}
 
 @HiltViewModel
 class AddFlightViewModel @Inject constructor(
+    savedState: androidx.lifecycle.SavedStateHandle,
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AddFlightUiState())
+    private val _state = MutableStateFlow(
+        AddFlightUiState(date = if (savedState.get<Boolean>("past") == true) LocalDate.now().minusDays(1) else LocalDate.now().plusDays(1)),
+    )
     val state: StateFlow<AddFlightUiState> = _state.asStateFlow()
 
     init {
@@ -70,15 +84,35 @@ class AddFlightViewModel @Inject constructor(
     fun onFlightNumber(v: String) = _state.update { it.copy(flightNumber = v.uppercase().take(8), error = null) }
     fun onDate(d: LocalDate) = _state.update { it.copy(date = d, error = null) }
 
+    /** True when a past date is too old for the normal lookup and needs the paid history one. */
+    fun needsHistoryLookup(): Boolean = _state.value.isPast && !flights.canLookUpLive(_state.value.date)
+
     fun search() {
         val s = _state.value
         if (FlightIdentParser.parse(s.flightNumber) == null) {
             _state.update { it.copy(error = "Enter a flight number like QF71 or PR218") }
             return
         }
+        if (needsHistoryLookup() && !s.confirmHistoryLookup) {
+            _state.update { it.copy(confirmHistoryLookup = true, historyLookupCostUsd = flights.historyLookupCostUsd) }
+            return
+        }
+        runSearch(history = needsHistoryLookup())
+    }
+
+    fun dismissHistoryLookup() = _state.update { it.copy(confirmHistoryLookup = false) }
+
+    fun confirmHistoryLookup() {
+        _state.update { it.copy(confirmHistoryLookup = false) }
+        runSearch(history = true)
+    }
+
+    private fun runSearch(history: Boolean) {
+        val s = _state.value
         viewModelScope.launch {
             _state.update { it.copy(searching = true, error = null, offerManual = false, needsApiKey = false) }
-            when (val r = flights.search(s.flightNumber, s.date)) {
+            val result = if (history) flights.searchHistory(s.flightNumber, s.date) else flights.search(s.flightNumber, s.date)
+            when (val r = result) {
                 is Outcome.Success -> when {
                     r.value.isEmpty() -> _state.update {
                         it.copy(searching = false, error = "No ${s.flightNumber} found departing that day.", offerManual = true)
@@ -147,7 +181,68 @@ class AddFlightViewModel @Inject constructor(
         }
     }
 
-    private suspend fun saveManual(s: AddFlightUiState): Long? {
+    /** Logbook backfill: save, then start the next leg from where this one landed. */
+    fun saveAndAddAnother() {
+        val s = _state.value
+        if (s.saving || !s.isPast) return
+        viewModelScope.launch {
+            _state.update { it.copy(saving = true) }
+            val id = savePast(s)
+            _state.update {
+                if (id == null) it.copy(saving = false)
+                else it.copy(
+                    saving = false,
+                    lastSavedLabel = (s.manual.flightNumber.ifBlank { null } ?: "${s.manual.origin?.code}–${s.manual.destination?.code}") + " on " + s.date,
+                    manual = ManualForm(origin = s.manual.destination, timesKnown = s.manual.timesKnown),
+                    booking = BookingDraft(),
+                    error = null,
+                )
+            }
+        }
+    }
+
+    private suspend fun saveManual(s: AddFlightUiState): Long? = if (s.isPast) savePast(s) else saveUpcoming(s)
+
+    private suspend fun savePast(s: AddFlightUiState): Long? {
+        val m = s.manual
+        val origin = m.origin
+        val dest = m.destination
+        if (origin == null || dest == null) {
+            _state.update { it.copy(error = "Origin and destination are required") }
+            return null
+        }
+        val ident = m.flightNumber.takeIf { it.isNotBlank() }?.let {
+            FlightIdentParser.parse(it) ?: run {
+                _state.update { st -> st.copy(error = "That flight number doesn't look right (or leave it empty)") }
+                return null
+            }
+        }
+        var dep: java.time.Instant? = null
+        var arr: java.time.Instant? = null
+        if (m.timesKnown) {
+            dep = ZoneMath.localToInstant(s.date, m.departureTime, origin.timeZone)
+            arr = ZoneMath.localToInstant(s.date.plusDays(m.arrivalDayOffset.toLong()), m.arrivalTime, dest.timeZone)
+            if (!arr.isAfter(dep)) {
+                _state.update { it.copy(error = "Arrival must be after departure (check the +1 day toggle)") }
+                return null
+            }
+        }
+        return flights.addPast(
+            dev.waypoint.core.data.repository.PastFlightInput(
+                ident = ident,
+                localDate = s.date,
+                origin = origin.toPoint(),
+                destination = dest.toPoint(),
+                actualDeparture = dep,
+                actualArrival = arr,
+                aircraftType = m.aircraftType,
+                registration = m.registration,
+            ),
+            s.booking.toBooking(0),
+        )
+    }
+
+    private suspend fun saveUpcoming(s: AddFlightUiState): Long? {
         val m = s.manual
         val ident = FlightIdentParser.parse(m.flightNumber)
         val origin = m.origin

@@ -115,7 +115,6 @@ private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onB
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SearchStep(state: AddFlightUiState, vm: AddFlightViewModel, onOpenSettings: () -> Unit) {
-    var picking by rememberSaveable { mutableStateOf(false) }
     OutlinedTextField(
         value = state.flightNumber,
         onValueChange = vm::onFlightNumber,
@@ -126,32 +125,62 @@ private fun SearchStep(state: AddFlightUiState, vm: AddFlightViewModel, onOpenSe
         keyboardActions = KeyboardActions(onSearch = { vm.search() }),
         modifier = Modifier.fillMaxWidth(),
     )
-    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
-        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
-        Spacer(Modifier.padding(start = Spacing.sm))
-        Text("Departs " + state.date.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy")) + " (local)")
+    DateButton(state.date, vm::onDate)
+    val history = vm.needsHistoryLookup()
+    if (state.isPast) {
+        SectionCard(accent = WaypointTheme.colors.accent) {
+            Text("Past flight", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "Logged for your stats only — never tracked or polled." +
+                    if (history) " FlightAware's live data only goes back 10 days, so a lookup uses the pricier history endpoint. Manual entry is free." else "",
+                style = MaterialTheme.typography.bodySmall,
+                color = WaypointTheme.colors.textSecondary,
+            )
+        }
     }
     Button(onClick = vm::search, enabled = !state.searching, modifier = Modifier.fillMaxWidth()) {
-        if (state.searching) CircularProgressIndicator(Modifier.height(18.dp()), strokeWidth = 2.dp()) else Text("Find flight")
+        if (state.searching) CircularProgressIndicator(Modifier.height(18.dp()), strokeWidth = 2.dp())
+        else Text(if (history) "Look up in FlightAware history" else "Find flight")
     }
     Text(
-        "Each lookup is one paid AeroAPI query (about half a US cent).",
+        if (history) "History lookup ≈ US$${"%.3f".format(java.util.Locale.US, state.historyLookupCostUsd.takeIf { it > 0 } ?: 0.025)} per query."
+        else "Each lookup is one paid AeroAPI query (about half a US cent).",
         style = MaterialTheme.typography.bodySmall,
         color = WaypointTheme.colors.textTertiary,
     )
+    if (state.confirmHistoryLookup) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = vm::dismissHistoryLookup,
+            title = { Text("Paid history lookup") },
+            text = { Text("This uses FlightAware's history endpoint, about US$${"%.3f".format(java.util.Locale.US, state.historyLookupCostUsd)} for this query, and counts towards your monthly budget. Manual entry is free.") },
+            confirmButton = { TextButton(onClick = vm::confirmHistoryLookup) { Text("Look it up") } },
+            dismissButton = { TextButton(onClick = { vm.dismissHistoryLookup(); vm.startManual() }) { Text("Enter manually") } },
+        )
+    }
     state.error?.let { Text(it, color = WaypointTheme.colors.statusCancelled, style = MaterialTheme.typography.bodyMedium) }
     if (state.needsApiKey) TextButton(onClick = onOpenSettings) { Text("Open settings") }
     if (state.offerManual || state.error == null) {
-        TextButton(onClick = vm::startManual) { Text("Enter flight details manually") }
+        TextButton(onClick = vm::startManual) { Text(if (state.isPast) "Enter it manually (free)" else "Enter flight details manually") }
     }
+}
 
+/** Departure date (origin-local). Past dates switch the flow into logbook mode. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun DateButton(date: LocalDate, onDate: (LocalDate) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    OutlinedButton(onClick = { picking = true }, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Rounded.CalendarMonth, contentDescription = null)
+        Spacer(Modifier.padding(start = Spacing.sm))
+        Text("Departs " + date.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy")) + " (local)")
+    }
     if (picking) {
-        val pickerState = rememberDatePickerState(initialSelectedDateMillis = state.date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
+        val pickerState = rememberDatePickerState(initialSelectedDateMillis = date.atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli())
         DatePickerDialog(
             onDismissRequest = { picking = false },
             confirmButton = {
                 TextButton(onClick = {
-                    pickerState.selectedDateMillis?.let { vm.onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
+                    pickerState.selectedDateMillis?.let { onDate(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) }
                     picking = false
                 }) { Text("OK") }
             },

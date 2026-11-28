@@ -39,7 +39,7 @@ internal fun FlightCard(item: FlightWithBooking, times: TimeDisplay, onClick: ()
     SectionCard(modifier = modifier, onClick = onClick, accent = if (live.isCancelled) status.tone.color() else null) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(f.ident.display, style = MaterialTheme.typography.titleMedium)
+                Text(f.label, style = MaterialTheme.typography.titleMedium)
                 val date = dep?.let { times.day(it, f.origin.timeZone) } ?: f.localDepartureDate.toString()
                 Text(
                     date + (f.operatingIdent?.let { " · operated by $it" } ?: ""),

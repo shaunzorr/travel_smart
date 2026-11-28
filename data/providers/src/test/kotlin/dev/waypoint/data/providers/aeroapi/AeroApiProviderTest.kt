@@ -154,3 +154,33 @@ class AeroApiProviderTest {
         assertThat(r.error).isInstanceOf(AppError.Parse::class.java)
     }
 }
+
+class AeroApiHistoryTest {
+    private val requests = mutableListOf<io.ktor.client.request.HttpRequestData>()
+    private val usage = RecordingUsage()
+    private val clock = dev.waypoint.core.common.time.FixedAppClock(java.time.Instant.parse("2026-06-01T00:00:00Z"))
+
+    private fun provider(): AeroApiProvider {
+        val engine = io.ktor.client.engine.mock.MockEngine { req ->
+            requests += req
+            respond(Fixtures.read("flights_pr218_arrived.json"), io.ktor.http.HttpStatusCode.OK, io.ktor.http.headersOf(io.ktor.http.HttpHeaders.ContentType, "application/json"))
+        }
+        val client = AeroApiClient(io.ktor.client.HttpClient(engine) { expectSuccess = false }, dev.waypoint.core.network.WaypointJson, { "k" }, usage, clock)
+        return AeroApiProvider(client, AeroApiNormalizer(FakeDirectory()), clock)
+    }
+
+    @Test fun `history uses the history endpoint, filters to local date and costs the history rate`() = kotlinx.coroutines.test.runTest {
+        val p = provider()
+        val r = p.history(dev.waypoint.core.domain.ident.FlightIdentParser.parse("PR218")!!, java.time.LocalDate.of(2026, 3, 10)) as Outcome.Success
+        assertThat(r.value).hasSize(1)
+        assertThat(r.value[0].live.arrival.actual).isNotNull()
+        assertThat(requests.single().url.encodedPath).isEqualTo("/aeroapi/history/flights/PR218")
+        assertThat(usage.logs.single().estimatedCostUsd).isEqualTo(AeroApiCosts.HISTORY)
+    }
+
+    @Test fun `live window boundary`() {
+        val p = provider()
+        assertThat(p.isWithinLiveWindow(java.time.LocalDate.of(2026, 5, 25))).isTrue()
+        assertThat(p.isWithinLiveWindow(java.time.LocalDate.of(2026, 5, 1))).isFalse()
+    }
+}

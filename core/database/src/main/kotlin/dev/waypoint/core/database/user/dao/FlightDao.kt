@@ -25,6 +25,8 @@ interface FlightDao {
     @Query(
         """SELECT * FROM flights
            WHERE live_status != 'CANCELLED'
+             AND is_historical = 0
+             AND flight_number IS NOT NULL
              AND NOT (catch_up_polled_at IS NOT NULL AND (live_baggage_belt IS NOT NULL OR catch_up_polled_at < :beltWindowCutoff))
            ORDER BY live_dep_scheduled ASC""",
     )

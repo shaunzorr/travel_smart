@@ -40,7 +40,7 @@ internal object LiveNotificationFactory {
         }
         val more = if (flights.size > 1) " · +${flights.size - 1} more" else ""
         val b = base(context)
-            .setContentTitle("${f.ident.display} · ${f.origin.code} → ${f.destination.code}")
+            .setContentTitle("${f.label} · ${f.origin.code} → ${f.destination.code}")
             .setContentText(parts.joinToString(" · ") + more)
             .setSubText("Departs in")
             .setContentIntent(FlightIntents.openFlight(context, f.id))

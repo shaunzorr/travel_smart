@@ -62,8 +62,29 @@ class FlightRepository @Inject constructor(
         return provider.search(ident, localDate).map { list -> list.map { it.toCandidate() } }
     }
 
+    /** True when a normal (cheap) lookup still covers [localDate]; otherwise only history lookup can. */
+    fun canLookUpLive(localDate: LocalDate): Boolean = provider.isWithinLiveWindow(localDate)
+
+    val historyLookupCostUsd: Double get() = provider.historyLookupCostUsd
+
+    /** Paid history lookup for past flights outside the live window. Ask the user first. */
+    suspend fun searchHistory(flightNumber: String, localDate: LocalDate): Outcome<List<FlightCandidate>> {
+        val ident = FlightIdentParser.parse(flightNumber) ?: return Outcome.Failure(AppError.Parse("Not a flight number"))
+        return provider.history(ident, localDate).map { list -> list.map { it.toCandidate() } }
+    }
+
+    /** Every flight that's done (tracked and completed, or logged as history), newest first. */
+    fun observeLogbook(): Flow<List<FlightWithBooking>> = observeFlights().map { all ->
+        val now = clock.now()
+        all.filter { it.flight.isHistorical || it.flight.isCompleted || (it.flight.live.arrival.best?.isBefore(now) == true) }
+            .sortedByDescending { it.flight.live.departure.best ?: it.flight.localDepartureDate.atStartOfDay(it.flight.origin.timeZone).toInstant() }
+    }
+
     suspend fun addFromCandidate(candidate: FlightCandidate, localDate: LocalDate, booking: Booking?): Long {
+        // A lookup for a flight that has already arrived is a logbook entry, not something to track.
+        val alreadyFlown = candidate.live.hasLanded || candidate.live.arrival.best?.isBefore(clock.now()) == true
         val flight = Flight(
+            isHistorical = alreadyFlown,
             ident = candidate.ident,
             operatingIdent = candidate.operatingIdent,
             codeshares = candidate.codeshares,
@@ -74,6 +95,29 @@ class FlightRepository @Inject constructor(
             providerRefs = dev.waypoint.core.model.ProviderRefs(candidate.providerId, candidate.providerFlightId),
             baseline = TrackingBaseline(candidate.live.departure.best, candidate.live.arrival.best),
             lastPolledAt = clock.now(),
+            catchUpPolledAt = if (alreadyFlown) clock.now() else null,
+            createdAt = clock.now(),
+        )
+        return insert(flight, booking)
+    }
+
+    /** Logs a past flight for stats. Never polled, costs nothing. */
+    suspend fun addPast(input: PastFlightInput, booking: Booking?): Long {
+        val live = dev.waypoint.core.model.FlightLiveData(
+            status = dev.waypoint.core.model.FlightStatus.ARRIVED,
+            departure = dev.waypoint.core.model.EventTimes(input.scheduledDeparture, actual = input.actualDeparture),
+            arrival = dev.waypoint.core.model.EventTimes(input.scheduledArrival, actual = input.actualArrival),
+            aircraftType = input.aircraftType?.trim()?.uppercase()?.ifEmpty { null },
+            registration = input.registration?.trim()?.uppercase()?.ifEmpty { null },
+        )
+        val flight = Flight(
+            ident = input.ident,
+            localDepartureDate = input.localDate,
+            origin = input.origin,
+            destination = input.destination,
+            live = live,
+            isManualEntry = true,
+            isHistorical = true,
             createdAt = clock.now(),
         )
         return insert(flight, booking)
@@ -133,6 +177,20 @@ class FlightRepository @Inject constructor(
         return flightDao.getTrackable(cutoff).map { FlightWithBooking(it.toModel(), bookingDao.get(it.id)?.toModel()) }
     }
 }
+
+/** A past flight typed in by hand. Times are optional; stats estimate duration from distance when missing. */
+data class PastFlightInput(
+    val ident: FlightIdent?,
+    val localDate: LocalDate,
+    val origin: dev.waypoint.core.model.AirportPoint,
+    val destination: dev.waypoint.core.model.AirportPoint,
+    val scheduledDeparture: java.time.Instant? = null,
+    val scheduledArrival: java.time.Instant? = null,
+    val actualDeparture: java.time.Instant? = null,
+    val actualArrival: java.time.Instant? = null,
+    val aircraftType: String? = null,
+    val registration: String? = null,
+)
 
 data class ManualFlightInput(
     val ident: FlightIdent,

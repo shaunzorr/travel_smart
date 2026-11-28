@@ -34,5 +34,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setTurnaround(min: Int) = store.setTurnaround(min)
     suspend fun setQuietHours(q: QuietHours) = store.setQuietHours(q)
     suspend fun setUse24Hour(b: Boolean) = store.setUse24Hour(b)
+    suspend fun setUseMiles(b: Boolean) = store.setUseMiles(b)
     suspend fun saveProfile(p: Profile) = profileDao.upsert(p.toEntity())
 }

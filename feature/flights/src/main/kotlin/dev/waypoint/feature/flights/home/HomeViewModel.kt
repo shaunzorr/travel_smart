@@ -50,7 +50,8 @@ class HomeViewModel @Inject constructor(
         refreshing,
     ) { all, s, profile, budget, isRefreshing ->
         val now = Instant.now()
-        val (done, active) = all.partition { isFinished(it, now) }
+        val tracked = all.filterNot { it.flight.isHistorical } // logged history lives in the logbook
+        val (done, active) = tracked.partition { isFinished(it, now) }
         HomeUiState(
             loading = false,
             upcoming = active.sortedBy { it.flight.live.departure.best },

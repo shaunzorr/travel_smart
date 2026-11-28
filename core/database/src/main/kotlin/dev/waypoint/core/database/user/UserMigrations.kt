@@ -6,7 +6,8 @@ import androidx.room.migration.Migration
  * Hand-written migrations for [WaypointDatabase]. Schemas for every version are exported to
  * `core/database/schemas/` and committed; diff the JSON to write each migration.
  *
- * Planned: v2 adds `hotels` (trip_id FK) and leave-for-airport overrides on bookings (Phase 2).
+ * v1 → v2 is a Room AutoMigration (see WaypointDatabase); add hand-written ones here only when
+ * Room can't infer the change (renames, data transforms).
  */
 object UserMigrations {
     val ALL: Array<Migration> = arrayOf()

@@ -1,0 +1,51 @@
+package dev.waypoint.core.database
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.truth.Truth.assertThat
+import dev.waypoint.core.database.user.WaypointDatabase
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Real users have v1 data on their phones: every migration must keep it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class MigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), WaypointDatabase::class.java)
+
+    @Test fun `v1 to v2 keeps flights and defaults is_historical to false`() {
+        helper.createDatabase(DB, 1).apply {
+            execSQL(
+                """INSERT INTO flights (id, trip_id, airline_iata, airline_icao, flight_number, operating_ident, codeshares,
+                   local_departure_date, origin_iata, origin_icao, origin_name, origin_city, origin_time_zone,
+                   dest_iata, dest_icao, dest_name, dest_city, dest_time_zone, live_status, live_dep_scheduled,
+                   provider_id, provider_flight_id, is_manual_entry, created_at)
+                   VALUES (1, NULL, 'PR', 'PAL', '218', NULL, 'QF4218', '2026-03-10', 'PER', 'YPPH', 'Perth', 'Perth',
+                   'Australia/Perth', 'MNL', 'RPLL', 'NAIA', 'Manila', 'Asia/Manila', 'DELAYED', 1773158100000,
+                   'aeroapi', 'PAL218-1', 0, 1773000000000)""",
+            )
+            execSQL("INSERT INTO bookings (flight_id, booking_reference, seat, cabin_class, seat_type, seat_type_source, notes, notify_changes, notify_inbound, notify_live) VALUES (1, 'ABC123', '23A', 'ECONOMY', 'WINDOW', 'INFERRED', NULL, 1, 1, 1)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB, 2, true)
+        db.query("SELECT flight_number, is_historical, live_status FROM flights WHERE id = 1").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("218")
+            assertThat(c.getInt(1)).isEqualTo(0)
+            assertThat(c.getString(2)).isEqualTo("DELAYED")
+        }
+        db.query("SELECT booking_reference FROM bookings WHERE flight_id = 1").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("ABC123")
+        }
+        // flight_number is now nullable.
+        db.execSQL("UPDATE flights SET flight_number = NULL WHERE id = 1")
+        db.close()
+    }
+
+    private companion object { const val DB = "migration-test.db" }
+}

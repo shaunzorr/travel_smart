@@ -116,10 +116,12 @@ internal fun FlightDetailScreen(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(item?.flight?.ident?.display ?: "") },
+                title = { Text(item?.flight?.label ?: "") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
                 actions = {
-                    IconButton(onClick = { haptics.tick(); onRefresh() }) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
+                    if (item?.flight?.isHistorical != true) {
+                        IconButton(onClick = { haptics.tick(); onRefresh() }) { Icon(Icons.Rounded.Refresh, contentDescription = "Refresh") }
+                    }
                     IconButton(onClick = { editing = true }) { Icon(Icons.Rounded.Edit, contentDescription = "Edit booking") }
                     IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete flight") }
                 },
@@ -129,7 +131,7 @@ internal fun FlightDetailScreen(
     ) { padding ->
         if (item == null) return@Scaffold
         val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
-        PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = onRefresh, modifier = Modifier.padding(padding).fillMaxSize()) {
+        PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { if (!item.flight.isHistorical) onRefresh() }, modifier = Modifier.padding(padding).fillMaxSize()) {
             DetailContent(state, item, times, onCopied = { haptics.confirm() })
         }
     }
@@ -171,7 +173,7 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
-                        Text(f.ident.display, style = MaterialTheme.typography.headlineSmall)
+                        Text(f.label, style = MaterialTheme.typography.headlineSmall)
                         val sub = listOfNotNull(
                             f.operatingIdent?.let { "Operated by $it" },
                             f.codeshares.takeIf { it.isNotEmpty() }?.let { "Also ${it.joinToString()}" },
@@ -245,7 +247,11 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
                 TimelineItem(e.message, times.localWithDay(e.occurredAt, times.homeZone), eventColor(e), isLast = i == state.events.lastIndex)
             }
         }
-        if (f.isManualEntry && f.providerRefs.providerFlightId == null) {
+        if (f.isHistorical) {
+            item("historical") {
+                Text("Logged flight — counted in stats, never tracked.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+            }
+        } else if (f.isManualEntry && f.providerRefs.providerFlightId == null) {
             item("manual") {
                 Text(
                     "Added manually. Live status will be attempted from 48 h before departure.",

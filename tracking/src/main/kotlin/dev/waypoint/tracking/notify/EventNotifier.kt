@@ -44,7 +44,7 @@ class EventNotifier @Inject constructor(
             val delivery = NotificationPolicy.delivery(e.type, clock.now(), zone, quiet, flight.live.departure.best)
             val n = NotificationCompat.Builder(context, NotificationChannels.idFor(e.type))
                 .setSmallIcon(R.drawable.ic_stat_waypoint)
-                .setContentTitle("${flight.ident.display} · ${flight.origin.code} → ${flight.destination.code}")
+                .setContentTitle("${flight.label} · ${flight.origin.code} → ${flight.destination.code}")
                 .setContentText(e.message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(e.message))
                 .setWhen(e.occurredAt.toEpochMilli())

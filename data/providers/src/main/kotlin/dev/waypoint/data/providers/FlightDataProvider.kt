@@ -23,6 +23,18 @@ interface FlightDataProvider {
      */
     suspend fun status(ref: TrackedFlightRef, preferSchedule: Boolean): Outcome<ProviderFlight?>
 
+    /**
+     * Past flights older than the live window, with actual times where the provider has them.
+     * Separate from [search] because it costs more; callers must ask the user first.
+     */
+    suspend fun history(ident: FlightIdent, localDate: LocalDate): Outcome<List<ProviderFlight>>
+
+    /** Estimated cost in USD of one [history] call, shown to the user before they confirm. */
+    val historyLookupCostUsd: Double
+
+    /** Whether [search] can still see a flight on [localDate] (otherwise only [history] can). */
+    fun isWithinLiveWindow(localDate: LocalDate): Boolean
+
     /** The aircraft's previous leg, given the provider id reported on my flight. */
     suspend fun inbound(inboundProviderFlightId: String): Outcome<InboundFlight?>
 }

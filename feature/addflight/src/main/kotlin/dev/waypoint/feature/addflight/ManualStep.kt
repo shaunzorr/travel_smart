@@ -36,27 +36,62 @@ internal fun ManualStep(state: AddFlightUiState, vm: AddFlightViewModel) {
     OutlinedTextField(
         value = m.flightNumber,
         onValueChange = { vm.onManual(m.copy(flightNumber = it.uppercase().take(8))) },
-        label = { Text("Flight number") },
+        label = { Text(if (state.isPast) "Flight number (optional)" else "Flight number") },
         singleLine = true,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
         modifier = Modifier.fillMaxWidth(),
     )
     AirportField("From", m.origin, state.airportResults, vm::searchAirports) { vm.onManual(m.copy(origin = it)) }
     AirportField("To", m.destination, state.airportResults, vm::searchAirports) { vm.onManual(m.copy(destination = it)) }
-    Text("Date: ${state.date} (change on the previous screen)", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), modifier = Modifier.fillMaxWidth()) {
+    DateButton(state.date, vm::onDate)
+    if (state.isPast) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text("I know the times", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = m.timesKnown, onCheckedChange = { vm.onManual(m.copy(timesKnown = it)) })
+        }
+        if (!m.timesKnown) {
+            Text("Flight time will be estimated from distance for stats.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+        }
+    }
+    if (!state.isPast || m.timesKnown) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), modifier = Modifier.fillMaxWidth()) {
         TimeField("Departs (local)", m.departureTime, state.use24Hour, Modifier.weight(1f)) { vm.onManual(m.copy(departureTime = it)) }
         TimeField("Arrives (local)", m.arrivalTime, state.use24Hour, Modifier.weight(1f)) { vm.onManual(m.copy(arrivalTime = it)) }
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+    if (!state.isPast || m.timesKnown) Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         listOf(0, 1, 2).forEach { d ->
             FilterChip(selected = m.arrivalDayOffset == d, onClick = { vm.onManual(m.copy(arrivalDayOffset = d)) }, label = { Text(if (d == 0) "Same day" else "+$d day") })
+        }
+    }
+    if (state.isPast) {
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = m.aircraftType,
+                onValueChange = { vm.onManual(m.copy(aircraftType = it.uppercase().take(4))) },
+                label = { Text("Aircraft (A321, B789…)") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                modifier = Modifier.weight(1f),
+            )
+            OutlinedTextField(
+                value = m.registration,
+                onValueChange = { vm.onManual(m.copy(registration = it.uppercase().take(10))) },
+                label = { Text("Registration") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
     Overline("Booking")
     BookingForm(state.booking, vm::onBooking)
     state.error?.let { Text(it, color = WaypointTheme.colors.statusCancelled) }
     Button(onClick = vm::save, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) { Text("Save flight") }
+    if (state.isPast) {
+        androidx.compose.material3.OutlinedButton(onClick = vm::saveAndAddAnother, enabled = !state.saving, modifier = Modifier.fillMaxWidth()) {
+            Text("Save & add another")
+        }
+        state.lastSavedLabel?.let { Text("Saved $it ✓", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.statusOnTime) }
+    }
 }
 
 /** Type-ahead over the bundled airport database (offline, free). */

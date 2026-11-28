@@ -6,7 +6,8 @@ import java.time.LocalDate
 data class Flight(
     val id: Long = 0,
     val tripId: Long? = null,
-    val ident: FlightIdent,
+    /** Null only for history entries logged without a flight number. */
+    val ident: FlightIdent?,
     /** Operating carrier designator when [ident] is a codeshare, e.g. "MH123". */
     val operatingIdent: String? = null,
     val codeshares: List<String> = emptyList(),
@@ -21,9 +22,14 @@ data class Flight(
     /** First successful poll after landing (post-landing catch-up done). */
     val catchUpPolledAt: Instant? = null,
     val isManualEntry: Boolean = false,
+    /** Logged after the fact for stats; never polled. */
+    val isHistorical: Boolean = false,
     val createdAt: Instant,
 ) {
-    val isCompleted: Boolean get() = live.status.isTerminal || (live.hasLanded && catchUpPolledAt != null)
+    /** "QF71", or "PER–MNL" when no flight number was recorded. */
+    val label: String get() = ident?.display ?: "${origin.code}–${destination.code}"
+
+    val isCompleted: Boolean get() = isHistorical || live.status.isTerminal || (live.hasLanded && catchUpPolledAt != null)
 }
 
 data class ProviderRefs(

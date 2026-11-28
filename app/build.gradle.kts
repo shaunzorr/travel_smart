@@ -53,6 +53,7 @@ dependencies {
     implementation(project(":feature:flights"))
     implementation(project(":feature:addflight"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:stats"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

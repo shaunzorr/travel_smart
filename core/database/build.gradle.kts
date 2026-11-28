@@ -4,7 +4,11 @@ plugins {
     alias(libs.plugins.waypoint.room)
 }
 
-android { namespace = "dev.waypoint.core.database" }
+android {
+    namespace = "dev.waypoint.core.database"
+    // Exported schemas feed MigrationTestHelper in unit (Robolectric) tests.
+    sourceSets.getByName("test").assets.directories.add("$projectDir/schemas")
+}
 
 dependencies {
     api(project(":core:model"))
@@ -13,4 +17,5 @@ dependencies {
 
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
+    testImplementation(libs.room.testing)
 }

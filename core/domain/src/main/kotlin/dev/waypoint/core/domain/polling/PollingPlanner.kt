@@ -53,6 +53,7 @@ data class TrackingState(
 ) {
     companion object {
         fun of(flight: Flight): TrackingState? {
+            if (flight.isHistorical || flight.ident == null) return null
             val live = flight.live
             val schedDep = live.departure.scheduled ?: return null
             val expDep = live.departure.best ?: schedDep

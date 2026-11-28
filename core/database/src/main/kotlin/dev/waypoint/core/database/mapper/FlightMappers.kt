@@ -87,7 +87,7 @@ fun FlightLiveData.toEmbedded() = LiveDataEmbedded(
 fun FlightEntity.toModel() = Flight(
     id = id,
     tripId = tripId,
-    ident = FlightIdent(airlineIata, airlineIcao, flightNumber),
+    ident = flightNumber?.let { n -> if (airlineIata != null || airlineIcao != null) FlightIdent(airlineIata, airlineIcao, n) else null },
     operatingIdent = operatingIdent,
     codeshares = codeshares.split(',').filter { it.isNotBlank() },
     localDepartureDate = localDepartureDate,
@@ -99,15 +99,16 @@ fun FlightEntity.toModel() = Flight(
     lastPolledAt = lastPolledAt,
     catchUpPolledAt = catchUpPolledAt,
     isManualEntry = isManualEntry,
+    isHistorical = isHistorical,
     createdAt = createdAt,
 )
 
 fun Flight.toEntity() = FlightEntity(
     id = id,
     tripId = tripId,
-    airlineIata = ident.airlineIata,
-    airlineIcao = ident.airlineIcao,
-    flightNumber = ident.number,
+    airlineIata = ident?.airlineIata,
+    airlineIcao = ident?.airlineIcao,
+    flightNumber = ident?.number,
     operatingIdent = operatingIdent,
     codeshares = codeshares.joinToString(","),
     localDepartureDate = localDepartureDate,
@@ -122,6 +123,7 @@ fun Flight.toEntity() = FlightEntity(
     lastPolledAt = lastPolledAt,
     catchUpPolledAt = catchUpPolledAt,
     isManualEntry = isManualEntry,
+    isHistorical = isHistorical,
     createdAt = createdAt,
 )
 

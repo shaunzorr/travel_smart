@@ -21,7 +21,8 @@ data class FlightEntity(
     @ColumnInfo(name = "trip_id") val tripId: Long?,
     @ColumnInfo(name = "airline_iata") val airlineIata: String?,
     @ColumnInfo(name = "airline_icao") val airlineIcao: String?,
-    @ColumnInfo(name = "flight_number") val flightNumber: String,
+    /** Null for history entries recorded as just origin → destination + date. */
+    @ColumnInfo(name = "flight_number") val flightNumber: String?,
     @ColumnInfo(name = "operating_ident") val operatingIdent: String?,
     /** Comma-separated designators, e.g. "AA7363,QR3412". */
     val codeshares: String,
@@ -37,5 +38,7 @@ data class FlightEntity(
     @ColumnInfo(name = "last_polled_at") val lastPolledAt: Instant?,
     @ColumnInfo(name = "catch_up_polled_at") val catchUpPolledAt: Instant?,
     @ColumnInfo(name = "is_manual_entry") val isManualEntry: Boolean,
+    /** Past flight logged for stats: never polled. Added in v2. */
+    @ColumnInfo(name = "is_historical", defaultValue = "0") val isHistorical: Boolean = false,
     @ColumnInfo(name = "created_at") val createdAt: Instant,
 )

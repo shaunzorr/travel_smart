@@ -14,6 +14,9 @@ import dev.waypoint.feature.addflight.AddFlightDestination
 import dev.waypoint.feature.addflight.addFlightScreen
 import dev.waypoint.feature.flights.navigation.FlightDetailDestination
 import dev.waypoint.feature.flights.navigation.HomeDestination
+import dev.waypoint.feature.flights.navigation.LogbookDestination
+import dev.waypoint.feature.stats.StatsDestination
+import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
@@ -39,10 +42,18 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
         popExitTransition = { slideOutHorizontally { it / 4 } + fadeOut() },
     ) {
         flightsScreens(
-            onAddFlight = { nav.navigate(AddFlightDestination) },
+            onAddFlight = { nav.navigate(AddFlightDestination()) },
+            onAddPastFlight = { nav.navigate(AddFlightDestination(past = true)) },
             onOpenSettings = { nav.navigate(SettingsDestination) { launchSingleTop = true } },
             onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
+            onOpenLogbook = { nav.navigate(LogbookDestination) { launchSingleTop = true } },
+            onOpenStats = { nav.navigate(StatsDestination) { launchSingleTop = true } },
             onBack = { nav.popBackStack() },
+        )
+        statsScreen(
+            onBack = { nav.popBackStack() },
+            onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
+            onOpenLogbook = { nav.navigate(LogbookDestination) { launchSingleTop = true } },
         )
         addFlightScreen(
             onDone = { id ->

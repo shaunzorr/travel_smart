@@ -47,9 +47,11 @@ class FlightRefresher @Inject constructor(
 
     suspend fun refresh(flightId: Long, request: RefreshRequest): Outcome<RefreshResult> = mutex.withLock {
         val flight = flightDao.get(flightId)?.toModel() ?: return Outcome.Failure(AppError.NotFound)
+        // History entries and number-less flights are never polled.
+        val ident = flight.ident?.takeUnless { flight.isHistorical } ?: return Outcome.Failure(AppError.NotFound)
         val now = clock.now()
         val ref = TrackedFlightRef(
-            ident = flight.ident,
+            ident = ident,
             localDate = flight.localDepartureDate,
             providerFlightId = flight.providerRefs.providerFlightId,
             originCode = flight.origin.iata ?: flight.origin.icao,
@@ -85,7 +87,7 @@ class FlightRefresher @Inject constructor(
             polledAt = now,
             providerId = provider.id,
             data = live,
-            flightLabel = flight.ident.display,
+            flightLabel = flight.label,
             originZone = flight.origin.timeZone,
             destinationZone = flight.destination.timeZone,
         )

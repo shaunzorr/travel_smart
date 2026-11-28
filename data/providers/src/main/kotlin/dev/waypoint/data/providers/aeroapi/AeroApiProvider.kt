@@ -76,6 +76,32 @@ internal class AeroApiProvider(
         }
     }
 
+    override val historyLookupCostUsd: Double = AeroApiCosts.HISTORY
+
+    override fun isWithinLiveWindow(localDate: LocalDate): Boolean {
+        val dayEnd = localDate.plusDays(2).atStartOfDay().toInstant(ZoneOffset.UTC)
+        return dayEnd.isAfter(clock.now().minus(PAST_HORIZON))
+    }
+
+    override suspend fun history(ident: FlightIdent, localDate: LocalDate): Outcome<List<ProviderFlight>> {
+        val start = localDate.minusDays(1).atStartOfDay().toInstant(ZoneOffset.UTC)
+        val end = localDate.plusDays(2).atStartOfDay().toInstant(ZoneOffset.UTC)
+        val r = client.get(
+            AeroApiEndpoint.HISTORY,
+            listOf("history", "flights", ident.providerQuery),
+            mapOf("ident_type" to "designator", "start" to start.toString(), "end" to end.toString()),
+            AeroFlightsResponse.serializer(),
+        )
+        val all = when (r) {
+            is Outcome.Failure -> return if (r.error == AppError.NotFound) Outcome.Success(emptyList()) else r
+            is Outcome.Success -> r.value.flights.mapNotNull { normalizer.flight(it) }
+        }
+        return Outcome.Success(
+            all.filter { f -> f.live.departure.scheduled?.atZone(f.origin.timeZone)?.toLocalDate() == localDate }
+                .map { it.copy(ident = ident, operatingIdent = it.operatingIdent?.takeIf { op -> op != ident.display }) },
+        )
+    }
+
     override suspend fun inbound(inboundProviderFlightId: String): Outcome<InboundFlight?> {
         val r = client.get(
             AeroApiEndpoint.FLIGHTS_FA_ID,
