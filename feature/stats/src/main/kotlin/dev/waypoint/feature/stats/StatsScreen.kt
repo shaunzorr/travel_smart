@@ -64,14 +64,14 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
-internal fun StatsRoute(onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onOpenLogbook: () -> Unit, vm: StatsViewModel = hiltViewModel()) {
+internal fun StatsRoute(onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onOpenLogbook: () -> Unit, onOpenRecap: (Int) -> Unit, vm: StatsViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    StatsScreen(state, vm, onBack, onOpenFlight, onOpenLogbook)
+    StatsScreen(state, vm, onBack, onOpenFlight, onOpenLogbook, onOpenRecap)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StatsScreen(state: StatsUiState, vm: StatsViewModel, onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onOpenLogbook: () -> Unit) {
+private fun StatsScreen(state: StatsUiState, vm: StatsViewModel, onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onOpenLogbook: () -> Unit, onOpenRecap: (Int) -> Unit) {
     var pickingRange by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = WaypointTheme.colors.background,
@@ -106,6 +106,11 @@ private fun StatsScreen(state: StatsUiState, vm: StatsViewModel, onBack: () -> U
                     action = { TextButton(onClick = onOpenLogbook) { Text("Open logbook") } },
                 )
             } else {
+                val recapYear = if (state.preset == RangePreset.LAST_YEAR) java.time.LocalDate.now().year - 1 else java.time.LocalDate.now().year
+                androidx.compose.material3.FilledTonalButton(onClick = { onOpenRecap(recapYear) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Your $recapYear recap ✨")
+                }
+                state.map?.let { RouteMapCard(it) }
                 StatsBody(s, state.useMiles, onOpenFlight)
             }
             Spacer(Modifier.height(Spacing.xxl))

@@ -5,6 +5,10 @@ run-up to departure (including the aircraft flying in to operate your flight), a
 locally. No backend, no account. Data never leaves the phone except as direct calls to FlightAware
 made with your own API key.
 
+Features: live tracking with inbound-aircraft early warnings, boarding-pass scanning, reminders,
+trips and connection warnings, a home-screen widget, a logbook of past flights, nerdy stats with an
+offline route map and yearly recap, and encrypted backups.
+
 Design decisions, the AeroAPI cost model and the honest list of gaps are in **[PLAN.md](PLAN.md)**.
 
 ## Install on your phone (no computer needed)

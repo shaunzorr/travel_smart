@@ -15,6 +15,7 @@ import dev.waypoint.feature.addflight.addFlightScreen
 import dev.waypoint.feature.flights.navigation.FlightDetailDestination
 import dev.waypoint.feature.flights.navigation.HomeDestination
 import dev.waypoint.feature.flights.navigation.LogbookDestination
+import dev.waypoint.feature.stats.RecapDestination
 import dev.waypoint.feature.stats.StatsDestination
 import dev.waypoint.feature.scan.ScanDestination
 import dev.waypoint.feature.scan.scanScreen
@@ -56,6 +57,7 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             onBack = { nav.popBackStack() },
             onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
             onOpenLogbook = { nav.navigate(LogbookDestination) { launchSingleTop = true } },
+            onOpenRecap = { nav.navigate(RecapDestination(it)) },
         )
         addFlightScreen(
             onDone = { id ->

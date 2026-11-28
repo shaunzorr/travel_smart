@@ -3,7 +3,7 @@
 Personal, local-only Android flight tracker. No backend, no accounts, no cloud. The only
 network traffic is the app calling FlightAware AeroAPI directly with the user's own key.
 
-**Status: Phase 1 built.** See [Phase 1 summary](#phase-1-summary) at the bottom.
+**Status: Phases 1–3 built**, plus past-flight logging. See [§7](#7-phase-1-summary) and [§8](#8-phases-2--3-summary).
 
 ---
 
@@ -100,6 +100,7 @@ validates.
 | `GET /flights/{ident}?ident_type=designator&start&end` | Add-flight lookup within ±2 days; status when no `fa_flight_id` yet | **$0.005** |
 | `GET /flights/{fa_flight_id}?ident_type=fa_flight_id` | Status polls (1 record) and the inbound aircraft | **$0.005** |
 | `GET /schedules/{start}/{end}?airline&flight_number` | Lookup/polls more than 48 h out (timetable only) | **$0.005** |
+| `GET /history/flights/{ident}` | Optional lookup when logging a past flight older than 10 days (asks first) | **$0.025** |
 
 Personal tier: no monthly minimum, **US$5/month free**, 10 result sets/minute. Every request
 sends `max_pages=1`, so a call costs exactly one result set. Failed calls are logged at $0.
@@ -191,3 +192,31 @@ cancellations and gate changes within 4 h of departure. Taps deep-link to the fl
 1. Install on a real phone, add your key, track one real flight end to end, and watch the live window and catch-up.
 2. Verify AeroAPI prices, then replace the synthetic fixtures with recorded ones.
 3. Phase 2: boarding-pass scan (BCBP parser), check-in/leave-for-airport/passport reminders, trips + layovers, seat view, share, calendar, widget.
+
+## 8. Phases 2 & 3 summary
+
+### Added
+| Feature | Where | Notes |
+|---|---|---|
+| **Past flights / logbook** | `:feature:addflight`, `:feature:flights/logbook` | Pick a past date → logbook mode. Within 10 days: normal $0.005 lookup. Older: paid history lookup behind a confirm dialog, or free manual entry (flight number, times, aircraft and registration all optional). "Save & add another" chains legs. History is `is_historical` and never polled. |
+| Schema v2, v3 | `:core:database` | Room AutoMigrations: v2 = nullable flight number + `is_historical`; v3 = per-booking airport buffer/drive time. Migration tests cover 1→2, 2→3, 1→3 with data. |
+| **Stats** | `:core:domain/stats`, `:feature:stats` | Everything in the brief's list. Duration precedence: wheels-off→on, gate actuals, schedule, then distance estimate (flagged). On-time = arrival ≤ 15 min (DOT/OAG). Airline = operating carrier when known. |
+| **Route map** | `:feature:stats` | Natural Earth 1:110m land (public domain, 20 KiB asset, generator in `tools/reference/build_world_map.py`), equirectangular, great-circle arcs split at the antimeridian, auto-fit, pinch/pan. No map SDK, no key, fully offline. |
+| **Yearly recap** | `:feature:stats` | Swipeable story + summary card rendered via a Compose GraphicsLayer and shared as a PNG through a FileProvider. |
+| **Boarding pass scan** | `:core:bcbp`, `:feature:scan` | Pure-Kotlin IATA Resolution 792 parser (multi-leg, conditional/repeated sections, issue-date-based year resolution). CameraX + ML Kit **bundled** model (offline) for PDF417/Aztec/QR, plus gallery screenshots. Pre-fills add-flight and runs the lookup. Passenger name is parsed but never stored. |
+| **Reminders** | `:core:domain/reminders`, `:tracking/reminders` | Check-in (24 h default; EK/SQ/CX/QR 48 h; booking override), leave for airport (expected departure − buffer − drive, so it moves with delays), boarding soon (−45 min: time-based because AeroAPI has no boarding status), passport (< 6 months, international only, once per flight). The receiver re-plans from fresh data before posting. Reminders ignore quiet hours on purpose. |
+| **Trips & connections** | `:core:domain/trips`, detail + home | Connections are *inferred* (next leg departs where this one lands within 24 h), so warnings work without trips. Tight < 60 min; a notification fires once when a poll pushes a connection below that. Trips are created/assigned from flight detail. |
+| **Share / calendar** | detail screen | Share text in airport-local time with city names. Calendar via `ACTION_INSERT` (the user's calendar app; no account of ours). |
+| **Seat view** | detail screen | Generic cabin slice around your row from the aircraft's typical layout, clearly labelled generic, plus a link to aeroLOPA. |
+| **Widget** | `:feature:widget` | Glance "Next flight". Refreshed after every re-plan via a `FlightSurfaces` port so tracking doesn't depend on the widget, plus the 30 min platform floor. |
+| **Encrypted backup** | `:core:data/backup`, Settings | PBKDF2-HMAC-SHA256 (210k iterations) → AES-256-GCM over gzipped JSON with an authenticated header. Saved wherever you choose (SAF). Restore **merges** and skips duplicates, never deletes. Excludes API keys (Keystore-bound), call logs and raw snapshots. |
+
+### Honest gaps (Phases 2–3)
+- **The history endpoint's price is unverified**, like the rest (§4), and I'm not certain the Personal tier includes `/history`. If it returns 401/403 the app says so; manual entry is the fallback.
+- **Check-in and aeroLOPA links go to a web search**, not hard-coded airline URLs. Hard-coded links rot and I couldn't verify them. One extra tap, but never a dead link.
+- **The 48 h check-in table is four airlines** I'm confident about. Everyone else uses your default.
+- **No dedicated Trips list screen.** Trips show on the detail and home cards. Renaming a trip exists in the repository but has no UI yet.
+- **No CSV import** of history from other apps (myFlightradar24/Flighty exports). It's the obvious next step for bulk backfill; I didn't guess at their formats.
+- **The widget countdown is coarse.** Glance can't run a live chronometer, so it shows the departure clock time plus "in 2h 14m" as of the last refresh.
+- **The recap image is captured from the on-screen card**, so it follows the phone's screen width.
+- **Still no on-device verification** of the camera scanner, widget, FGS or alarms from this environment. The CI-built APKs are the test vehicle.

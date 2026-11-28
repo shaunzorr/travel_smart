@@ -25,18 +25,25 @@ data class StatsUiState(
     val preset: RangePreset = RangePreset.ALL,
     val custom: DateRange = DateRange.ALL,
     val useMiles: Boolean = false,
+    val map: RouteMapData? = null,
 )
 
 @HiltViewModel
-class StatsViewModel @Inject constructor(repo: StatsRepository, private val settings: SettingsRepository) : ViewModel() {
+class StatsViewModel @Inject constructor(private val repo: StatsRepository, private val settings: SettingsRepository) : ViewModel() {
     private val preset = MutableStateFlow(RangePreset.ALL)
     private val custom = MutableStateFlow(DateRange.ALL)
 
     private val range = combine(preset, custom) { p, c -> rangeFor(p, c) }
 
     val state: StateFlow<StatsUiState> = combine(repo.observe(range), preset, custom, settings.settings.map { it.useMiles }) { s, p, c, miles ->
-        StatsUiState(false, s, p, c, miles)
+        StatsUiState(false, s, p, c, miles, mapData(s))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), StatsUiState())
+
+    private suspend fun mapData(s: FlightStats): RouteMapData {
+        val airports = repo.airports(s.visitedAirportCodes).associateBy { it.code }
+        val routes = s.routePairs.mapNotNull { (a, b) -> airports[a]?.let { x -> airports[b]?.let { y -> x to y } } }
+        return RouteMapData(airports.values.toList(), routes)
+    }
 
     fun select(p: RangePreset) { preset.value = p }
     fun setCustom(start: LocalDate?, end: LocalDate?) { custom.value = DateRange(start, end); preset.value = RangePreset.CUSTOM }
