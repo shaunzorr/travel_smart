@@ -46,7 +46,8 @@ import java.time.Duration
  *  11:55 PM          ——✈—— 5h 25m          5:20 AM +1
  *  PER Perth                                MNL Manila
  *  Perth Airport                       Ninoy Aquino Intl
- *  Departs in 2h 14m                 T1 · Gate 52 · 23A
+ *  Departs in 2h 14m                              Seat 23A
+ *  Terminal 1 · Gate 52
  */
 @Composable
 internal fun FlightCard(
@@ -109,12 +110,14 @@ internal fun FlightCard(
             Spacer(Modifier.height(Spacing.sm))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Countdown(item, Modifier.weight(1f))
-                val details = listOfNotNull(
-                    live.departureTerminal?.let { "T$it" },
-                    live.departureGate?.let { "Gate $it" },
-                    item.booking?.seat,
-                ).joinToString(" · ")
-                if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.labelLarge, color = WaypointTheme.colors.textSecondary)
+                item.booking?.seat?.let { Text("Seat $it", style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.textPrimary) }
+            }
+            val where = listOfNotNull(
+                live.departureTerminal?.let { "Terminal $it" },
+                live.departureGate?.let { "Gate $it" },
+            ).joinToString(" · ")
+            if (where.isNotEmpty()) {
+                Text(where, style = MaterialTheme.typography.labelLarge, color = WaypointTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             context?.let {
                 Text(
@@ -173,6 +176,6 @@ private fun Countdown(item: FlightWithBooking, modifier: Modifier) {
         dep != null -> "Departing"
         else -> null
     }
-    Text(text ?: "", style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.accent, modifier = modifier)
+    Text(text ?: "", style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.accent, maxLines = 1, modifier = modifier)
 }
 
