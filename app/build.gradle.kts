@@ -54,6 +54,8 @@ dependencies {
     implementation(project(":feature:addflight"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:stats"))
+    implementation(project(":feature:scan"))
+    implementation(project(":core:bcbp"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.core.splashscreen)

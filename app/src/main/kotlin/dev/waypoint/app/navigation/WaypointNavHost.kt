@@ -16,6 +16,8 @@ import dev.waypoint.feature.flights.navigation.FlightDetailDestination
 import dev.waypoint.feature.flights.navigation.HomeDestination
 import dev.waypoint.feature.flights.navigation.LogbookDestination
 import dev.waypoint.feature.stats.StatsDestination
+import dev.waypoint.feature.scan.ScanDestination
+import dev.waypoint.feature.scan.scanScreen
 import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
 import dev.waypoint.feature.settings.SettingsDestination
@@ -61,6 +63,21 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             },
             onBack = { nav.popBackStack() },
             onOpenSettings = { nav.navigate(SettingsDestination) },
+            onScan = { nav.navigate(ScanDestination) },
+        )
+        scanScreen(
+            onBack = { nav.popBackStack() },
+            onLeg = { leg ->
+                nav.navigate(
+                    AddFlightDestination(
+                        flightNumber = leg.flightDesignator,
+                        date = leg.date.toString(),
+                        seat = leg.seat,
+                        bookingReference = leg.bookingReference,
+                        cabin = leg.cabin.name,
+                    ),
+                ) { popUpTo(HomeDestination) }
+            },
         )
         settingsScreen(onBack = { nav.popBackStack() })
     }

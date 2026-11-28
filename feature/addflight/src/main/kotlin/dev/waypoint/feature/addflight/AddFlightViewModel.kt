@@ -17,6 +17,7 @@ import dev.waypoint.core.ui.BookingDraft
 import dev.waypoint.core.ui.userMessage
 import java.time.LocalDate
 import java.time.LocalTime
+import androidx.navigation.toRoute
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,13 +73,27 @@ class AddFlightViewModel @Inject constructor(
     private val settings: SettingsRepository,
 ) : ViewModel() {
 
+    private val prefill = savedState.toRoute<AddFlightDestination>()
+
     private val _state = MutableStateFlow(
-        AddFlightUiState(date = if (savedState.get<Boolean>("past") == true) LocalDate.now().minusDays(1) else LocalDate.now().plusDays(1)),
+        AddFlightUiState(
+            flightNumber = prefill.flightNumber.orEmpty(),
+            date = prefill.date?.let(LocalDate::parse)
+                ?: if (prefill.past) LocalDate.now().minusDays(1) else LocalDate.now().plusDays(1),
+            booking = BookingDraft(
+                reference = prefill.bookingReference.orEmpty(),
+                seat = prefill.seat.orEmpty(),
+                cabin = prefill.cabin?.let { c -> dev.waypoint.core.model.CabinClass.entries.firstOrNull { it.name == c } }
+                    ?: dev.waypoint.core.model.CabinClass.UNKNOWN,
+            ),
+        ),
     )
     val state: StateFlow<AddFlightUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch { _state.update { it.copy(use24Hour = settings.current().use24HourClock) } }
+        // Scanned pass: the user already said which flight; look it up straight away.
+        if (prefill.flightNumber != null && prefill.date != null) search()
     }
 
     fun onFlightNumber(v: String) = _state.update { it.copy(flightNumber = v.uppercase().take(8), error = null) }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
@@ -65,17 +66,17 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun AddFlightRoute(onDone: (Long) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, viewModel: AddFlightViewModel = hiltViewModel()) {
+internal fun AddFlightRoute(onDone: (Long) -> Unit, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit, viewModel: AddFlightViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = rememberHaptics()
     LaunchedEffect(state.savedFlightId) { state.savedFlightId?.let { haptics.confirm(); onDone(it) } }
     BackHandler { if (!viewModel.back()) onBack() }
-    AddFlightScreen(state, viewModel, onBack = { if (!viewModel.back()) onBack() }, onOpenSettings = onOpenSettings)
+    AddFlightScreen(state, viewModel, onBack = { if (!viewModel.back()) onBack() }, onOpenSettings = onOpenSettings, onScan = onScan)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onBack: () -> Unit, onOpenSettings: () -> Unit) {
+private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onBack: () -> Unit, onOpenSettings: () -> Unit, onScan: () -> Unit) {
     Scaffold(
         containerColor = WaypointTheme.colors.background,
         topBar = {
@@ -102,7 +103,7 @@ private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onB
                 verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 when (step) {
-                    AddStep.SEARCH -> SearchStep(state, vm, onOpenSettings)
+                    AddStep.SEARCH -> SearchStep(state, vm, onOpenSettings, onScan)
                     AddStep.RESULTS -> state.candidates.forEach { c -> CandidateCard(c, times) { vm.select(c) } }
                     AddStep.DETAILS -> DetailsStep(state, vm, times)
                     AddStep.MANUAL -> ManualStep(state, vm)
@@ -114,7 +115,12 @@ private fun AddFlightScreen(state: AddFlightUiState, vm: AddFlightViewModel, onB
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SearchStep(state: AddFlightUiState, vm: AddFlightViewModel, onOpenSettings: () -> Unit) {
+private fun SearchStep(state: AddFlightUiState, vm: AddFlightViewModel, onOpenSettings: () -> Unit, onScan: () -> Unit) {
+    OutlinedButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Rounded.QrCodeScanner, contentDescription = null)
+        Spacer(Modifier.padding(start = Spacing.sm))
+        Text("Scan boarding pass or screenshot")
+    }
     OutlinedTextField(
         value = state.flightNumber,
         onValueChange = vm::onFlightNumber,
