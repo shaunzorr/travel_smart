@@ -7,6 +7,16 @@ made with your own API key.
 
 Design decisions, the AeroAPI cost model and the honest list of gaps are in **[PLAN.md](PLAN.md)**.
 
+## Install on your phone (no computer needed)
+Every push runs **GitHub Actions → Android build**: unit tests, then a debug APK.
+1. On your phone, open the repo on GitHub → **Releases** → newest `Waypoint 0.1.N (debug)`.
+2. Download `waypoint-0.1.N-debug.apk` and open it. Allow "Install unknown apps" for your browser the first time.
+3. New builds install over the old one and keep your data, because every build is signed with the same
+   committed debug key (`app/waypoint-debug.keystore`).
+
+The APK is also attached to each workflow run as an artifact (zipped). You can trigger a build by hand
+from **Actions → Android build → Run workflow**.
+
 ## Requirements
 - JDK 21 (the build uses a Gradle toolchain at 21; bytecode targets 17)
 - Android SDK with **platform `android-37.2`** and build-tools 36+ (`sdkmanager "platforms;android-37.2" "build-tools;36.0.0"`)

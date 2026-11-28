@@ -1,0 +1,71 @@
+name: Android build
+
+on:
+  push:
+    branches: ["**"]
+    paths-ignore: ["**.md"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write # publish the APK as a GitHub Release
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Android SDK platform 37.2
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest :core:model:test :core:common:test :core:domain:test --stacktrace
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug -PversionCode=${{ github.run_number }} --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk waypoint-0.1.${{ github.run_number }}-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: waypoint-debug-apk
+          path: waypoint-*-debug.apk
+          retention-days: 30
+
+      - name: Upload test reports on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: "**/build/reports/tests/"
+
+      # A Release is the easiest way to grab the APK on a phone: no zip, no login needed for public repos.
+      - name: Publish release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Waypoint 0.1.${{ github.run_number }} (debug)
+          target_commitish: ${{ github.sha }}
+          prerelease: true
+          files: waypoint-*-debug.apk
+          body: |
+            Debug build from `${{ github.ref_name }}` @ ${{ github.sha }}.
+            Install: download the APK on your phone and open it (allow "install unknown apps" for your browser once).
+            Updates install over the previous build without losing data.
