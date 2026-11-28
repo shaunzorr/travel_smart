@@ -1,0 +1,33 @@
+pluginManagement {
+    includeBuild("build-logic")
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "Waypoint"
+
+include(":app")
+include(":core:model")
+include(":core:common")
+include(":core:domain")
+include(":core:database")
+include(":core:datastore")
+include(":core:network")
+include(":core:data")
+include(":core:designsystem")
+include(":data:providers")
+include(":tracking")
+include(":feature:flights")
+include(":feature:addflight")
+include(":feature:settings")

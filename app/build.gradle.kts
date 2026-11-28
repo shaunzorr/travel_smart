@@ -1,0 +1,52 @@
+plugins {
+    alias(libs.plugins.waypoint.android.application)
+    alias(libs.plugins.waypoint.android.compose)
+    alias(libs.plugins.waypoint.hilt)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+android {
+    namespace = "dev.waypoint.app"
+    defaultConfig {
+        applicationId = "dev.waypoint"
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+    buildFeatures { buildConfig = true }
+}
+
+dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:common"))
+    implementation(project(":core:domain"))
+    implementation(project(":core:database"))
+    implementation(project(":core:datastore"))
+    implementation(project(":core:network"))
+    implementation(project(":core:data"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":data:providers"))
+    implementation(project(":tracking"))
+    implementation(project(":feature:flights"))
+    implementation(project(":feature:addflight"))
+    implementation(project(":feature:settings"))
+
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.hilt.work)
+    implementation(libs.work.runtime)
+    implementation(libs.kotlinx.serialization.json)
+}

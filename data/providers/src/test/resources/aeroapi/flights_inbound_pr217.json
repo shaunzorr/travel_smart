@@ -1,0 +1,18 @@
+{
+  "num_pages": 1,
+  "flights": [
+    {
+      "ident": "PAL217", "ident_icao": "PAL217", "ident_iata": "PR217",
+      "fa_flight_id": "PAL217-1772980000-airline-0202",
+      "operator_icao": "PAL", "operator_iata": "PR", "flight_number": "217",
+      "registration": "RP-C9931", "diverted": false, "cancelled": false,
+      "origin": {"code": "RPLL", "code_icao": "RPLL", "code_iata": "MNL", "timezone": "Asia/Manila", "name": "Ninoy Aquino Int'l", "city": "Manila"},
+      "destination": {"code": "YPPH", "code_icao": "YPPH", "code_iata": "PER", "timezone": "Australia/Perth", "name": "Perth Int'l", "city": "Perth"},
+      "scheduled_out": "2026-03-10T09:30:00Z", "estimated_out": "2026-03-10T10:40:00Z", "actual_out": "2026-03-10T10:40:00Z",
+      "scheduled_off": "2026-03-10T09:45:00Z", "actual_off": "2026-03-10T10:55:00Z",
+      "scheduled_on": "2026-03-10T14:20:00Z", "estimated_on": "2026-03-10T15:30:00Z",
+      "scheduled_in": "2026-03-10T14:30:00Z", "estimated_in": "2026-03-10T15:40:00Z", "actual_in": null,
+      "status": "En Route / Delayed", "aircraft_type": "A321"
+    }
+  ]
+}

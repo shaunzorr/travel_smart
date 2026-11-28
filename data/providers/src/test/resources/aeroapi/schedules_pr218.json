@@ -1,0 +1,23 @@
+{
+  "links": null,
+  "num_pages": 1,
+  "scheduled": [
+    {
+      "ident": "PAL218", "ident_icao": "PAL218", "ident_iata": "PR218",
+      "actual_ident": null, "actual_ident_icao": null, "actual_ident_iata": null,
+      "aircraft_type": "A321",
+      "scheduled_in": "2026-04-20T21:20:00Z", "scheduled_out": "2026-04-20T15:55:00Z",
+      "origin": "YPPH", "origin_icao": "YPPH", "origin_iata": "PER", "origin_lid": null,
+      "destination": "RPLL", "destination_icao": "RPLL", "destination_iata": "MNL", "destination_lid": null,
+      "fa_flight_id": null, "meal_service": "Dinner", "seats_cabin_business": 12, "seats_cabin_coach": 187, "seats_cabin_first": 0
+    },
+    {
+      "ident": "PAL218", "ident_icao": "PAL218", "ident_iata": "PR218",
+      "aircraft_type": "A321",
+      "scheduled_in": "2026-04-21T21:20:00Z", "scheduled_out": "2026-04-21T15:55:00Z",
+      "origin": "YPPH", "origin_icao": "YPPH", "origin_iata": "PER",
+      "destination": "RPLL", "destination_icao": "RPLL", "destination_iata": "MNL",
+      "fa_flight_id": null
+    }
+  ]
+}

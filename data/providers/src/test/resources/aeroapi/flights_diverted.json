@@ -1,0 +1,15 @@
+{
+  "num_pages": 1,
+  "flights": [
+    {
+      "ident": "PAL218", "ident_iata": "PR218", "fa_flight_id": "PAL218-1773000000-schedule-0001",
+      "operator_icao": "PAL", "operator_iata": "PR", "flight_number": "218",
+      "diverted": true, "cancelled": false,
+      "origin": {"code": "YPPH", "code_iata": "PER", "code_icao": "YPPH", "timezone": "Australia/Perth", "city": "Perth"},
+      "destination": {"code": "RPVM", "code_iata": "CEB", "code_icao": "RPVM", "timezone": "Asia/Manila", "city": "Lapu-Lapu City"},
+      "scheduled_out": "2026-03-10T15:55:00Z", "actual_out": "2026-03-10T16:00:00Z", "actual_off": "2026-03-10T16:12:00Z",
+      "scheduled_in": "2026-03-10T21:20:00Z", "estimated_in": "2026-03-10T21:40:00Z",
+      "status": "Diverted", "aircraft_type": "A321", "gate_origin": "52", "terminal_origin": "1"
+    }
+  ]
+}

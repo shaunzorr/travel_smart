@@ -1,0 +1,14 @@
+{
+  "num_pages": 1,
+  "scheduled": [
+    {
+      "ident": "QFA4218", "ident_icao": "QFA4218", "ident_iata": "QF4218",
+      "actual_ident": "PAL218", "actual_ident_icao": "PAL218", "actual_ident_iata": "PR218",
+      "aircraft_type": "A321",
+      "scheduled_in": "2026-04-20T21:20:00Z", "scheduled_out": "2026-04-20T15:55:00Z",
+      "origin": "YPPH", "origin_icao": "YPPH", "origin_iata": "PER",
+      "destination": "RPLL", "destination_icao": "RPLL", "destination_iata": "MNL",
+      "fa_flight_id": null
+    }
+  ]
+}

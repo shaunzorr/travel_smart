@@ -1,0 +1,23 @@
+package dev.waypoint.core.model
+
+import java.time.LocalTime
+
+data class AppSettings(
+    val monthlyBudgetUsd: Double = DEFAULT_BUDGET_USD,
+    val delayThresholdMinutes: Int = 10,
+    val turnaroundMinutes: Int = 45,
+    val quietHours: QuietHours = QuietHours(),
+    val use24HourClock: Boolean = false,
+    val hasApiKey: Boolean = false,
+) {
+    companion object {
+        /** AeroAPI Personal tier monthly free allowance. */
+        const val DEFAULT_BUDGET_USD = 5.0
+    }
+}
+
+data class QuietHours(
+    val enabled: Boolean = false,
+    val start: LocalTime = LocalTime.of(22, 0),
+    val end: LocalTime = LocalTime.of(7, 0),
+)

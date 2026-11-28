@@ -1,0 +1,67 @@
+icao_code,name,manufacturer,layout,is_widebody
+A19N,A319neo,Airbus,3-3,0
+A20N,A320neo,Airbus,3-3,0
+A21N,A321neo,Airbus,3-3,0
+A318,A318,Airbus,3-3,0
+A319,A319,Airbus,3-3,0
+A320,A320,Airbus,3-3,0
+A321,A321,Airbus,3-3,0
+BCS1,A220-100,Airbus,2-3,0
+BCS3,A220-300,Airbus,2-3,0
+A332,A330-200,Airbus,2-4-2,1
+A333,A330-300,Airbus,2-4-2,1
+A338,A330-800neo,Airbus,2-4-2,1
+A339,A330-900neo,Airbus,2-4-2,1
+A343,A340-300,Airbus,2-4-2,1
+A346,A340-600,Airbus,2-4-2,1
+A359,A350-900,Airbus,3-3-3,1
+A35K,A350-1000,Airbus,3-3-3,1
+A388,A380-800,Airbus,3-4-3,1
+B712,717-200,Boeing,2-3,0
+B733,737-300,Boeing,3-3,0
+B734,737-400,Boeing,3-3,0
+B735,737-500,Boeing,3-3,0
+B736,737-600,Boeing,3-3,0
+B737,737-700,Boeing,3-3,0
+B738,737-800,Boeing,3-3,0
+B739,737-900,Boeing,3-3,0
+B37M,737 MAX 7,Boeing,3-3,0
+B38M,737 MAX 8,Boeing,3-3,0
+B39M,737 MAX 9,Boeing,3-3,0
+B3XM,737 MAX 10,Boeing,3-3,0
+B752,757-200,Boeing,3-3,0
+B753,757-300,Boeing,3-3,0
+B762,767-200,Boeing,2-3-2,1
+B763,767-300,Boeing,2-3-2,1
+B764,767-400,Boeing,2-3-2,1
+B744,747-400,Boeing,3-4-3,1
+B748,747-8,Boeing,3-4-3,1
+B772,777-200,Boeing,3-3-3,1
+B77L,777-200LR,Boeing,3-3-3,1
+B773,777-300,Boeing,3-3-3,1
+B77W,777-300ER,Boeing,3-4-3,1
+B778,777-8,Boeing,3-4-3,1
+B779,777-9,Boeing,3-4-3,1
+B788,787-8,Boeing,3-3-3,1
+B789,787-9,Boeing,3-3-3,1
+B78X,787-10,Boeing,3-3-3,1
+E170,E170,Embraer,2-2,0
+E175,E175,Embraer,2-2,0
+E190,E190,Embraer,2-2,0
+E195,E195,Embraer,2-2,0
+E290,E190-E2,Embraer,2-2,0
+E295,E195-E2,Embraer,2-2,0
+CRJ7,CRJ700,Bombardier,2-2,0
+CRJ9,CRJ900,Bombardier,2-2,0
+DH8D,Dash 8-400,De Havilland Canada,2-2,0
+DH8C,Dash 8-300,De Havilland Canada,2-2,0
+AT72,ATR 72,ATR,2-2,0
+AT76,ATR 72-600,ATR,2-2,0
+AT75,ATR 72-500,ATR,2-2,0
+AT45,ATR 42-500,ATR,2-2,0
+F100,Fokker 100,Fokker,2-3,0
+F70,Fokker 70,Fokker,2-3,0
+SF34,Saab 340,Saab,1-2,0
+B463,BAe 146-300,BAe,3-3,0
+SU95,Superjet 100,Sukhoi,2-3,0
+C919,C919,COMAC,3-3,0

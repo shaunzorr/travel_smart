@@ -1,0 +1,22 @@
+{
+  "num_pages": 1,
+  "flights": [
+    {
+      "ident": "PAL218", "ident_icao": "PAL218", "ident_iata": "PR218",
+      "fa_flight_id": "PAL218-1773000000-schedule-0001",
+      "operator_icao": "PAL", "operator_iata": "PR", "flight_number": "218",
+      "registration": "RP-C9931", "inbound_fa_flight_id": "PAL217-1772980000-airline-0202",
+      "codeshares": ["QFA4218"], "codeshares_iata": ["QF4218"],
+      "diverted": false, "cancelled": false,
+      "origin": {"code": "YPPH", "code_icao": "YPPH", "code_iata": "PER", "timezone": "Australia/Perth", "name": "Perth Int'l", "city": "Perth"},
+      "destination": {"code": "RPLL", "code_icao": "RPLL", "code_iata": "MNL", "timezone": "Asia/Manila", "name": "Ninoy Aquino Int'l", "city": "Manila"},
+      "departure_delay": 1080, "arrival_delay": 900,
+      "scheduled_out": "2026-03-10T15:55:00Z", "estimated_out": "2026-03-10T16:13:00Z", "actual_out": "2026-03-10T16:13:00Z",
+      "scheduled_off": "2026-03-10T16:10:00Z", "estimated_off": "2026-03-10T16:27:00Z", "actual_off": "2026-03-10T16:27:00Z",
+      "scheduled_on": "2026-03-10T21:10:00Z", "estimated_on": "2026-03-10T21:25:00Z", "actual_on": null,
+      "scheduled_in": "2026-03-10T21:20:00Z", "estimated_in": "2026-03-10T21:35:00Z", "actual_in": null,
+      "progress_percent": 34, "status": "En Route / Delayed", "aircraft_type": "A321",
+      "gate_origin": "52", "gate_destination": "8", "terminal_origin": "1", "terminal_destination": "1", "baggage_claim": null
+    }
+  ]
+}

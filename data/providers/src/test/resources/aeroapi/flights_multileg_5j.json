@@ -1,0 +1,23 @@
+{
+  "num_pages": 1,
+  "flights": [
+    {
+      "ident": "CEB241", "ident_iata": "5J241", "fa_flight_id": "CEB241-leg1",
+      "operator_icao": "CEB", "operator_iata": "5J", "flight_number": "241",
+      "diverted": false, "cancelled": false,
+      "origin": {"code": "RPVM", "code_iata": "CEB", "code_icao": "RPVM", "timezone": "Asia/Manila", "city": "Lapu-Lapu City"},
+      "destination": {"code": "RPLL", "code_iata": "MNL", "code_icao": "RPLL", "timezone": "Asia/Manila", "city": "Manila"},
+      "scheduled_out": "2026-03-10T00:30:00Z", "scheduled_in": "2026-03-10T01:50:00Z",
+      "status": "Scheduled", "aircraft_type": "A20N"
+    },
+    {
+      "ident": "CEB241", "ident_iata": "5J241", "fa_flight_id": "CEB241-leg2",
+      "operator_icao": "CEB", "operator_iata": "5J", "flight_number": "241",
+      "diverted": false, "cancelled": false,
+      "origin": {"code": "RPLL", "code_iata": "MNL", "code_icao": "RPLL", "timezone": "Asia/Manila", "city": "Manila"},
+      "destination": {"code": "YPPH", "code_iata": "PER", "code_icao": "YPPH", "timezone": "Australia/Perth", "city": "Perth"},
+      "scheduled_out": "2026-03-10T03:10:00Z", "scheduled_in": "2026-03-10T08:40:00Z",
+      "status": "Scheduled", "aircraft_type": "A21N"
+    }
+  ]
+}
