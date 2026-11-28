@@ -34,7 +34,7 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;36.0.0" > /dev/null
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest :core:model:test :core:common:test :core:domain:test --stacktrace
+        run: ./gradlew testDebugUnitTest :core:model:test :core:common:test :core:domain:test :core:bcbp:test --stacktrace
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug -PversionCode=${{ github.run_number }} --stacktrace

@@ -268,6 +268,9 @@ private fun DetailContent(state: FlightDetailUiState, item: FlightWithBooking, t
                 }
             }
         }
+        item.booking?.seat?.let { seat ->
+            item("seatmap") { SeatMapCard(seat, state.aircraft, f.ident?.airlineIata) }
+        }
         item("aircraft") {
             SectionCard(title = "Aircraft") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

@@ -34,7 +34,7 @@ object SeatTypeInference {
     }
 
     /** Position-based classification within the layout's seat groups. */
-    internal fun classify(index: Int, groups: List<Int>): SeatType {
+    fun classify(index: Int, groups: List<Int>): SeatType {
         val total = groups.sum()
         if (index == 0 || index == total - 1) return SeatType.WINDOW
         var start = 0

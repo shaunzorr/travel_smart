@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_name">Next flight</string>
+    <string name="widget_description">Countdown, gate and status for your next flight</string>
+</resources>

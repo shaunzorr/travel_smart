@@ -54,7 +54,7 @@ breakdown, and check the current per-query fees in the FlightAware portal agains
 
 ## Run the tests
 ```bash
-./gradlew testDebugUnitTest :core:model:test :core:common:test :core:domain:test
+./gradlew testDebugUnitTest :core:model:test :core:common:test :core:domain:test :core:bcbp:test
 ```
 Pure logic (diff engine, polling planner, budget, time zones, parsing) lives in JVM modules and runs
 in seconds:

@@ -6,7 +6,7 @@ import android.content.Intent
 
 /** Deep links back into the app without :tracking knowing the activity class. */
 object FlightIntents {
-    const val EXTRA_FLIGHT_ID = "dev.waypoint.extra.FLIGHT_ID"
+    const val EXTRA_FLIGHT_ID = dev.waypoint.core.common.AppLinks.EXTRA_FLIGHT_ID
 
     fun openFlight(context: Context, flightId: Long): PendingIntent {
         val intent = (context.packageManager.getLaunchIntentForPackage(context.packageName) ?: Intent())
