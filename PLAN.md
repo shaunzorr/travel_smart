@@ -1,0 +1,193 @@
+# Waypoint — Plan & technical decisions
+
+Personal, local-only Android flight tracker. No backend, no accounts, no cloud. The only
+network traffic is the app calling FlightAware AeroAPI directly with the user's own key.
+
+**Status: Phase 1 built.** See [Phase 1 summary](#phase-1-summary) at the bottom.
+
+---
+
+## 1. Blunt review of the brief: what's wrong or missing
+
+| # | Brief says | Reality / what I did |
+|---|---|---|
+| 1 | Airports "from OurAirports … (… tz)" | **OurAirports has no time-zone column.** Zones are resolved offline at build time from coordinates with `timezonefinder` (tools/reference/build_reference_db.py). A runtime alias table covers devices whose tzdata predates renames (`Europe/Kyiv`, `America/Nuuk`…). |
+| 2 | `BOARDING` event | **AeroAPI does not report boarding.** The event type exists (future providers may set it) but AeroAPI will never trigger it. The Phase 2 "boarding soon" reminder has to be time-based. |
+| 3 | Poll daily when > 7 days out | AeroAPI `/flights/{ident}` only covers ~2 days ahead. Beyond 48 h the app uses `/schedules`, which is **timetable-only**: no gates, tail or inbound. Daily polling 3 weeks out buys you retime detection and not much else. Kept as specified, but it's the first thing to cut if money gets tight. |
+| 4 | Live service "stops at actual departure or **scheduled** departure + 30 min" | With a 2-hour delay that kills tracking exactly when it matters. It stops at actual departure, or **latest expected** departure + 30 min. |
+| 5 | Inbound warning when inbound ETA + turnaround > **scheduled** departure | Compared against the **current expected** departure instead. Once the airline has published the delay, re-warning you about it is noise. Re-fires only if the projected delay grows by ≥ the delay threshold. |
+| 6 | `diffSnapshots(prev, next)` with "delay events on ≥ 10 min change" | A pure prev/next comparison **misses creep**: 5 + 5 + 5 min never crosses 10. The function also takes a `TrackingBaseline` (what the user was last told), persisted per flight. `diffSnapshots(prev, next)` still works and defaults the baseline to `prev`. |
+| 7 | "Departs in 2h 14m" live notification "updates live" | Updating text every minute would mean waking every minute. The countdown is a **system chronometer** counting down to departure (ticks with zero wakeups), and the text (gate, status, seat) refreshes on each 10-min poll. |
+| 8 | Registration change → `AIRCRAFT_SWAP` (implied) | Tail numbers get assigned and reassigned routinely. **Only an aircraft *type* change is a swap.** A registration change is stored but doesn't notify. |
+| 9 | Baggage belt via AeroAPI | AeroAPI's `baggage_claim` is good in the US and patchy elsewhere. Expect it to be **missing at PER/MNL** most of the time. The 5-min/30-min belt polling then just spends ~6 calls for nothing. Same story for gates at non-US airports: AeroAPI relies on airline feeds. Flighty fuses multiple sources and this app has one. Don't expect Flighty-level gate coverage. |
+| 10 | Seat type "derived from seat letter + aircraft layout" | The bundled table holds the *typical economy* layout, and airlines letter seats differently (787 3-3-3 is often ABC DFG HJK). Inference is right for most narrowbody seats and some widebody ones. It's marked "inferred" and the user can override. |
+| 11 | EncryptedSharedPreferences **or** Tink | `security-crypto` (EncryptedSharedPreferences) is deprecated. **Tink AEAD with an Android Keystore master key**, ciphertext in DataStore. |
+| 12 | "Data never leaves your phone" | So **`allowBackup=false`** and no cloud/device-transfer extraction. Consequence: a new phone or reinstall loses everything until the Phase 3 encrypted export exists. The API key is Keystore-bound and can never be restored from any backup, so it must be re-entered. |
+| 13 | Latest stable SDK | compileSdk **37.2** (required by current Compose). **targetSdk is 36**, deliberately: I can't verify Android 17's background/FGS behaviour changes on a device from here, and targeting blind is how background work breaks quietly. Bump after testing on an Android 17 device. |
+| 14 | Per-query pricing "from the official docs" | flightaware.com was **not reachable** from the build environment (and the request to allow it was declined), so the prices below are **unverified**, from memory. Every cost lives in one file (`AeroApiCosts.kt`); fix it there and the budget maths follows. |
+| 15 | Multi-leg card with total trip countdown (Home) | Needs trips, which are Phase 2. The `trips` table and `flights.trip_id` exist now, so there's no migration later for that. |
+| 16 | Missing from the brief | **AeroAPI Personal tier rate limit is 10 result sets/minute.** Fine for one person, but the app maps HTTP 429 and stops the cycle rather than hammering. |
+| 17 | Missing from the brief | **OEM battery killers** (Samsung, Xiaomi, etc.) will defeat WorkManager regardless of code quality. Settings shows exact-alarm, notification and battery-optimisation status with fix buttons. |
+
+## 2. Module structure
+
+```
+:app                      Application, single Activity, NavHost wiring, app-level DI (clock, dispatchers, scope)
+:feature:flights          Home list + flight detail
+:feature:addflight        Lookup → pick leg → booking, manual fallback
+:feature:settings         API key, budget/spend, home airport, passport, alerts, system status
+:tracking                 WorkManager worker, live foreground service, exact alarms, receivers, notifications
+:core:data                Repositories, FlightRefresher (provider → merge → diff → persist), TrackingController port
+:data:providers           FlightDataProvider interface + AeroAPI implementation (DTOs, normaliser, client, costs)
+:core:network             Shared Ktor client + JSON config
+:core:database            Room: user DB (WaypointDatabase) + reference DB (ReferenceDatabase asset)
+:core:datastore           Settings (DataStore) + Tink-encrypted API key store
+:core:ui                  Shared feature widgets (booking form, time display, error copy)
+:core:designsystem        Tokens, theme, typography, core components
+:core:domain   (JVM)      Pure logic: diff engine, polling planner, budget policy, ident parser, seat inference, quiet hours, status summary
+:core:common   (JVM)      Time zones, countdowns, geo maths, Outcome/AppError, clock, qualifiers
+:core:model    (JVM)      Plain data classes, no framework dependencies
+build-logic               Convention plugins (android library/app/compose/feature, jvm, hilt, room)
+tools/reference           Reference DB generator (airports + aircraft types)
+```
+
+Rules enforced by the dependency graph:
+- Features never depend on each other, or on `:tracking` / `:data:providers`. They talk to `:core:data` only. `TrackingController` is an interface in `:core:data`, implemented in `:tracking`.
+- Nothing outside `:data:providers` sees provider JSON. Provider "ports" (`ApiUsageRecorder`, `AirportDirectory`, `ApiKeyProvider`) are satisfied by adapters in `:core:data`, so storage never leaks into the provider and provider types never leak out to features.
+- The core logic sits in pure-JVM modules, so its tests run in milliseconds with no Android.
+- **Adding a provider** (Flightradar24 / AeroDataBox) = one class implementing `FlightDataProvider` plus a binding in `ProvidersModule`. Its costs go in its own cost table.
+
+Toolchain: AGP 9.5.3 (built-in Kotlin), Kotlin 2.4.21, KSP 2.3.14, Gradle 9.9.3, Hilt 2.60.1,
+Room 2.8.5, Compose BOM 2026.11.01, Ktor 3.6.2 (OkHttp engine), WorkManager 2.12, Tink 1.24.
+minSdk 29: java.time is native, Android 10+ ships updatable tzdata, and it's ~97 % of active devices.
+
+## 3. Schema
+
+### User database `waypoint.db` (v1, exported to `core/database/schemas/`, never destructive)
+
+| Table | Purpose / key columns |
+|---|---|
+| `trips` | `id`, `name`. Date range is **derived** from member items (flights now, hotels later), so it never goes stale. |
+| `flights` | Marketing ident (`airline_iata`, `airline_icao`, `flight_number`), `operating_ident`, `codeshares`, `local_departure_date`, origin/destination (`iata`, `icao`, `name`, `city`, **IANA `time_zone`**), live state prefixed `live_*`: status, scheduled/estimated/actual dep+arr (**UTC epoch ms**), actual takeoff/landing, terminals, gates, baggage belt, aircraft type, registration, diverted_to, and `live_inbound_*` (inbound ident, provider id, origin, status, times). Also `provider_id`, `provider_flight_id`, the `baseline_*` (last-announced departure/arrival/inbound projected delay), `last_polled_at`, `catch_up_polled_at`, `is_manual_entry`, `trip_id` FK (SET NULL). |
+| `bookings` | PK = `flight_id` (CASCADE). PNR, seat, cabin class, seat type + source (INFERRED/USER), check-in open time, notes, per-flight toggles (changes, inbound warnings, live notification). |
+| `flight_snapshots` | Every poll's normalised state (same `live_*` shape) + labels/zones needed to phrase events. Index `(flight_id, polled_at)`. |
+| `flight_events` | Type, old/new value, human message, `notified`. Index `(flight_id, occurred_at)`. |
+| `api_call_logs` | Timestamp, provider, endpoint, result sets, estimated cost, HTTP status, success. Sum since month start = spend. |
+| `profile` | Single row: home airport, home zone, passport **expiry date only**. |
+
+Times are stored as UTC instants plus the airport's IANA zone and are only converted at display
+time, so DST and next-day arrivals are always correct.
+
+**Hotels (later):** a `hotels` table with `trip_id` FK, check-in/out as `LocalDate` + the hotel's zone.
+Trips derive their range from flights ∪ hotels. That's v2 with one additive migration.
+
+### Reference database `reference.db` (bundled asset, read-only, separate)
+`airports` (5,335 rows: IATA, ICAO, name, city, country, lat/lon, IANA zone, size rank) and
+`aircraft_types` (66 ICAO types, name, manufacturer, typical layout, widebody flag). 720 KiB.
+It's a separate Room database so updating airports = regenerate the asset and bump its version.
+Destructive re-copy is safe there and the user's DB is never touched. The generator builds tables
+from Room's own exported DDL, and a Robolectric test opens the real asset through Room to prove it
+validates.
+
+## 4. AeroAPI usage, pricing and monthly cost
+
+> ⚠️ **Prices unverified.** flightaware.com was unreachable from the build environment. These are
+> FlightAware's published per-result-set fees as I remember them. Check
+> https://www.flightaware.com/aeroapi/portal/resources and correct `AeroApiCosts.kt` if needed.
+
+| Endpoint | Used for | Est. fee / result set |
+|---|---|---|
+| `GET /flights/{ident}?ident_type=designator&start&end` | Add-flight lookup within ±2 days; status when no `fa_flight_id` yet | **$0.005** |
+| `GET /flights/{fa_flight_id}?ident_type=fa_flight_id` | Status polls (1 record) and the inbound aircraft | **$0.005** |
+| `GET /schedules/{start}/{end}?airline&flight_number` | Lookup/polls more than 48 h out (timetable only) | **$0.005** |
+
+Personal tier: no monthly minimum, **US$5/month free**, 10 result sets/minute. Every request
+sends `max_pages=1`, so a call costs exactly one result set. Failed calls are logged at $0.
+
+### Per-flight call count (added 21 days out, the polling table as specified)
+
+| Phase | Interval | Flight calls | Inbound calls |
+|---|---|---|---|
+| > 7 days (14 days) | 24 h | 14 (schedules) | — |
+| 7 d → 24 h | 12 h | 12 | — |
+| 24 h → 4 h | 60 min | 20 | 20 |
+| 4 h → departure | 10 min | 24 | ~18 (stops once the inbound lands, typically ~1 h before departure) |
+| Post-landing | catch-up + belt | 1 + ~3 | — |
+| App opens / pull-to-refresh | > 5 min stale | ~10 | — |
+| **Total** | | **~84** | **~38** |
+
+≈ **122 calls ≈ $0.61 per flight**. (The planner's lifecycle simulation test asserts 70–90 flight polls and 30–45 inbound polls.)
+
+### Monthly estimate (~6 flights, Perth ↔ Manila, some with a connection)
+- 6 legs: 6 × $0.61 = **$3.66/month**. That's 73 % of the free $5.
+- 8 legs (two connections): **$4.88/month**. That's 98 % of $5, so you'll hit the 80 % conservation mode late in the month (intervals double) and may brush 100 %.
+
+Where the money goes: **~50 % is the 10-minute live window plus inbound tracking.** If you
+regularly fly more than 6 legs a month, either set the budget to ~$8 or accept doubled intervals
+in the last week. Cheap optimisations not yet done:
+1. Skip > 7-day polling: −$0.07/flight.
+2. On a same-aircraft connection, the second leg's inbound is your first leg: dedupe it (−~$0.09).
+3. Poll the inbound every 20 min in the live window.
+
+### Budget enforcement
+`BudgetPolicy`: below 80 % normal; **≥ 80 % every interval ×2** (live 10 → 20 min); **≥ 100 % no
+polling** except one post-landing catch-up per flight (and no belt polling after it). Pull-to-refresh
+and app-open refreshes are blocked at 100 %. Add-flight lookups are user-initiated and always
+allowed, and each one is logged and counted.
+
+## 5. Background execution
+
+| Window | Mechanism | Why |
+|---|---|---|
+| Daily / 12 h / hourly | One **unique WorkManager** one-off job at the earliest due poll across all flights, network-constrained, re-planned after every run | Survives reboot and Doze-friendly. One job no matter how many flights. Not a PeriodicWork, because the intervals are adaptive. |
+| Start of the 4 h window | **Exact alarm** (`setExactAndAllowWhileIdle`) → receiver → start FGS | Android 12+ forbids starting a FGS from the background. Exact alarms are an explicit exemption. `USE_EXACT_ALARM` (33+, auto-granted) and `SCHEDULE_EXACT_ALARM` (31–32). Falls back to an inexact allow-while-idle alarm if the user revokes it. |
+| Final 4 h | **Foreground service**, type **`specialUse`**, ongoing countdown notification. Ticks driven by exact allow-while-idle alarms (each tick holds a 60 s wakelock) | WorkManager can't go below 15 min, and `delay()` doesn't fire in Doze. `specialUse` because no predefined type fits. `dataSync` is capped at 6 h/24 h on Android 15 and slated for deprecation. Self-cap 8 h. It stops at actual departure or expected departure + 30 min, then hands back to WorkManager. |
+| Live service can't start (OEM/user blocked) | WorkManager covers live flights every 15 min | Degrades, never stops. |
+| Post-landing | Network-constrained catch-up job at expected arrival (runs when connectivity returns), then every 5 min ≤ 30 min if no belt. Retries every 15 min if landing isn't confirmed yet, gives up 6 h after expected arrival | Matches "catch-up when connectivity returns". The give-up rule prevents infinite catch-ups when data never says "landed". |
+| App open / pull-to-refresh | Direct refresh if the last poll is > 5 min old (pull: > 60 s) | Debounced so repeated pulls don't burn money. |
+| Reboot / time or zone change / exact-alarm permission change | Receiver → re-plan | Alarms don't survive reboot. Zone changes move every countdown. |
+
+Failure handling: provider calls never throw (`Outcome`). Offline doesn't mark the flight as polled,
+so the next chance retries. Errors that would hit every flight (offline, no key, 401, 429) stop the
+cycle early. The worker always returns `success` because retry timing is the planner's job, not
+WorkManager's exponential backoff, which would ignore the budget. A single mutex serialises refreshes
+so a manual pull and a background poll can't double-report a change.
+
+Per-flight "live notification" off → that flight is polled by WorkManager at 15 min instead. A FGS
+can't run without a visible notification.
+
+## 6. Notifications
+15 channels, one per event type, grouped into "Flight changes" and "Your aircraft". Importance is high
+for cancellation/diversion/gate change/inbound warning and low for departed/inbound movements.
+Quiet hours use the **device's** zone (where you are, not home) and post silently, except
+cancellations and gate changes within 4 h of departure. Taps deep-link to the flight detail.
+
+## 7. Phase 1 summary
+
+### Works (compiles, unit-tested where logic matters)
+- Full module scaffold with convention plugins. `assembleDebug` builds.
+- Room user schema v1 (exported) and a migration scaffold. Bundled reference DB (5,335 airports with offline-resolved IANA zones, 66 aircraft types), with the asset proven to pass Room validation.
+- Settings: Tink/Keystore-encrypted API key, budget, delay threshold, turnaround, quiet hours, 24 h clock, home airport (sets home zone), passport expiry. Background-permission status panel.
+- AeroAPI provider: lookup (live vs schedules by horizon, local-date filtering, multi-leg, codeshares), status by `fa_flight_id` with fallback, inbound lookup, error mapping, cost logging.
+- Add flight: number + date → lookup → pick leg → booking (PNR, seat, cabin, seat type, notes). Manual entry with offline airport search.
+- Home: cards with live countdown, status pill, gate/seat/ref, inbound hint, pull-to-refresh, no-key and budget banners.
+- Detail: departure/arrival in airport time with home time underneath, time difference, terminal/gate/belt, "Where's my plane", aircraft + registration, booking ref/seat tap-to-copy (offline), notes, event timeline, edit booking, delete.
+- Diff engine (all 15 event types, baseline creep handling, inbound early warning), adaptive polling planner, budget policy, live FGS, exact alarms, WorkManager, boot/time receivers, per-type notification channels, quiet hours.
+- **137 unit tests, 0 failures**: diffing (48), polling schedule (27 incl. full-lifecycle simulation), time zones/countdown/geo, normalisation against JSON fixtures, provider endpoint selection/errors via Ktor MockEngine, merge logic, Room (Robolectric).
+
+### Stubbed / not verified
+- **No on-device run.** The build container has no KVM, so no emulator. FGS start-from-alarm, Doze behaviour, notification rendering and the actual UI have **not been exercised on a device**. That's the first thing to do.
+- **AeroAPI fixtures are synthetic**, built to the documented schema because no key was available. Field names follow the v4 docs. Re-record real responses with your key and drop them in `data/providers/src/test/resources/aeroapi/`.
+- **Pricing unverified** (see §4).
+- `BOARDING` never fires with AeroAPI (see §1.2).
+
+### Known gaps
+- No Compose UI tests, previews or screenshot tests yet.
+- No migration tests yet (only v1 exists). Add `MigrationTestHelper` tests with v2.
+- Release build is untested (R8 rules are a reasonable starting point and unverified).
+- `:app:lintDebug` is clean except `OldTargetApi` (deliberate, see §1.13).
+
+### Next steps
+1. Install on a real phone, add your key, track one real flight end to end, and watch the live window and catch-up.
+2. Verify AeroAPI prices, then replace the synthetic fixtures with recorded ones.
+3. Phase 2: boarding-pass scan (BCBP parser), check-in/leave-for-airport/passport reminders, trips + layovers, seat view, share, calendar, widget.

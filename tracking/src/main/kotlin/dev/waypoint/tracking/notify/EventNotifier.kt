@@ -34,7 +34,8 @@ class EventNotifier @Inject constructor(
         if (events.isEmpty() || !canPost()) return emptyList()
         val prefs = booking?.notifications
         val quiet = settings.current().quietHours
-        val zone = settings.currentProfile().homeTimeZone ?: clock.zone()
+        // Quiet hours follow where the phone is (device zone), not home: night is local night.
+        val zone = clock.zone()
         val nm = NotificationManagerCompat.from(context)
         val shown = mutableListOf<Long>()
         for (e in events) {
