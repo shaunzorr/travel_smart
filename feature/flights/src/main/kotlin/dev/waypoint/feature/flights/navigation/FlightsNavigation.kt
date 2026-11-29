@@ -22,16 +22,18 @@ fun NavGraphBuilder.flightsScreens(
     onOpenFlight: (Long) -> Unit,
     onOpenLogbook: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenTrips: () -> Unit,
+    onOpenTrip: (Long) -> Unit,
     onBack: () -> Unit,
 ) {
     composable<HomeDestination> {
-        HomeRoute(onAddFlight = onAddFlight, onOpenSettings = onOpenSettings, onOpenFlight = onOpenFlight, onOpenLogbook = onOpenLogbook, onOpenStats = onOpenStats)
+        HomeRoute(onAddFlight = onAddFlight, onOpenSettings = onOpenSettings, onOpenFlight = onOpenFlight, onOpenLogbook = onOpenLogbook, onOpenStats = onOpenStats, onOpenTrips = onOpenTrips)
     }
     composable<LogbookDestination> {
         LogbookRoute(onBack = onBack, onOpenFlight = onOpenFlight, onAddPast = onAddPastFlight)
     }
     composable<FlightDetailDestination> { entry ->
         val dest = entry.toRoute<FlightDetailDestination>()
-        FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack)
+        FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack, onOpenTrip = onOpenTrip)
     }
 }

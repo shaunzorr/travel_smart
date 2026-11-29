@@ -77,6 +77,7 @@ import java.time.Duration
 internal fun FlightDetailRoute(
     flightId: Long,
     onBack: () -> Unit,
+    onOpenTrip: (Long) -> Unit,
     notice: String? = null,
     viewModel: FlightDetailViewModel = hiltViewModel<FlightDetailViewModel, FlightDetailViewModel.Factory>(
         key = "flight-$flightId",
@@ -100,6 +101,7 @@ internal fun FlightDetailRoute(
         onCreateTrip = viewModel::createTrip,
         nearestAirport = viewModel::nearestAirport,
         onTakeoff = viewModel::setManualTakeoff,
+        onOpenTrip = onOpenTrip,
     )
 }
 
@@ -118,6 +120,7 @@ internal fun FlightDetailScreen(
     onCreateTrip: (String) -> Unit,
     nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
     onTakeoff: (java.time.Instant?) -> Unit,
+    onOpenTrip: (Long) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -171,7 +174,7 @@ internal fun FlightDetailScreen(
         if (item == null) return@Scaffold
         val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { if (!item.flight.isHistorical) onRefresh() }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            DetailContent(state, item, times, onCopied = { haptics.confirm() }, nearestAirport = nearestAirport, onTakeoff = onTakeoff)
+            DetailContent(state, item, times, onCopied = { haptics.confirm() }, nearestAirport = nearestAirport, onTakeoff = onTakeoff, onOpenTrip = onOpenTrip)
         }
     }
 
@@ -209,6 +212,7 @@ private fun DetailContent(
     onCopied: () -> Unit,
     nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
     onTakeoff: (java.time.Instant?) -> Unit,
+    onOpenTrip: (Long) -> Unit,
 ) {
     val f = item.flight
     val live = f.live
@@ -264,7 +268,7 @@ private fun DetailContent(
             }
         }
         if (state.trip != null || state.connections.isNotEmpty()) {
-            item("trip") { TripCard(state, f.id, times) }
+            item("trip") { TripCard(state, f.id, times, onOpenTrip) }
         }
         state.geo?.let { g -> item("route") { RouteCard(f, g, state.useMiles, times, nearestAirport, onTakeoff) } }
         item("departure") {

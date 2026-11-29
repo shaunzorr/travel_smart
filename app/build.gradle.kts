@@ -54,6 +54,7 @@ dependencies {
     implementation(project(":feature:addflight"))
     implementation(project(":feature:settings"))
     implementation(project(":feature:stats"))
+    implementation(project(":feature:trips"))
     implementation(project(":feature:scan"))
     implementation(project(":feature:widget"))
     implementation(project(":core:bcbp"))

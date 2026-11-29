@@ -215,7 +215,7 @@ cancellations and gate changes within 4 h of departure. Taps deep-link to the fl
 - **The history endpoint's price is unverified**, like the rest (§4), and I'm not certain the Personal tier includes `/history`. If it returns 401/403 the app says so; manual entry is the fallback.
 - **Check-in and aeroLOPA links go to a web search**, not hard-coded airline URLs. Hard-coded links rot and I couldn't verify them. One extra tap, but never a dead link.
 - **The 48 h check-in table is four airlines** I'm confident about. Everyone else uses your default.
-- **No dedicated Trips list screen.** Trips show on the detail and home cards. Renaming a trip exists in the repository but has no UI yet.
+- ~~No dedicated Trips list screen.~~ Done in §13.
 - **No CSV import** of history from other apps (myFlightradar24/Flighty exports). It's the obvious next step for bulk backfill; I didn't guess at their formats.
 - **The widget countdown is coarse.** Glance can't run a live chronometer, so it shows the departure clock time plus "in 2h 14m" as of the last refresh.
 - **The recap image is captured from the on-screen card**, so it follows the phone's screen width.
@@ -253,3 +253,9 @@ cancellations and gate changes within 4 h of departure. Taps deep-link to the fl
 - **GPS (optional, permission asked on the toggle):** GPS works in flight mode. A fix < 3 min old is authoritative; ground speed ≥ 70 m/s auto-sets takeoff; ETA from ground speed. Shows altitude/speed. Window seat recommended; fixes are only used while the detail screen is open (no background location).
 - **Sharp map:** NASA GIBS Blue Marble tiles (levels 4–7, ~0.5 km/px at max) loaded for the visible area over the bundled base. The route corridor is prefetched when the flight is opened (levels 4–7 on unmetered, 4–5 on metered), so it stays sharp offline in the air. Disk cache in `filesDir/gibs`, LRU-trimmed at 200 MB. Sends only tile coordinates to NASA.
 - **Limits:** Blue Marble is 500 m imagery, not street-level. GPS in a cabin is unreliable away from windows. Not verified on a device.
+
+## 13. Trips screen (`:feature:trips`)
+- **Domain:** `TripSummaries` (`:core:domain/trips`, tested): dates and day count derived from legs, route with connections collapsed, distance/airborne via the stats engine, countries, phase (upcoming / in progress / done), next leg, and the gap between each pair of legs: **connection** (same airport, < 24 h; tight/missed colouring reuses `Connections`), **stay** (nights in the city) or **overland** (next leg leaves a different airport, e.g. NRT → HND). Cancelled legs are shown but not counted. `suggestName` gives "Tokyo" for a round trip, "Cebu → Tokyo" otherwise.
+- **Data:** `TripRepository` adds `observeOverviews()` (summaries joined with bundled airport data, current trips first then past), `create(name, flightIds)`, `addFlights`, `delete` (flights stay, ungrouped), all in Room transactions. Trips are still never stored empty.
+- **UI:** list (Upcoming / Past cards with dates, route, flights · distance · time in the air) → detail (summary tiles, map of all legs with the next leg highlighted, itinerary with layovers/stays between legs, per-leg menu to open or remove, add flights, rename, delete). New trips are made by ticking flights in a bottom sheet; flights already in another trip are flagged "Moves from …". Entry points: suitcase icon on Home; the trip card on a flight's detail opens its trip.
+- No schema change. Hotels can join later via a table referencing the trip id.

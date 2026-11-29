@@ -11,6 +11,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.FlightTakeoff
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Insights
+import androidx.compose.material.icons.rounded.Luggage
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,10 +46,11 @@ internal fun HomeRoute(
     onOpenFlight: (Long) -> Unit,
     onOpenLogbook: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenTrips: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    HomeScreen(state, onAddFlight, onOpenSettings, onOpenFlight, onOpenLogbook, onOpenStats, viewModel::refresh)
+    HomeScreen(state, onAddFlight, onOpenSettings, onOpenFlight, onOpenLogbook, onOpenStats, onOpenTrips, viewModel::refresh)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -60,6 +62,7 @@ internal fun HomeScreen(
     onOpenFlight: (Long) -> Unit,
     onOpenLogbook: () -> Unit,
     onOpenStats: () -> Unit,
+    onOpenTrips: () -> Unit,
     onRefresh: () -> Unit,
 ) {
     val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
@@ -70,6 +73,7 @@ internal fun HomeScreen(
             TopAppBar(
                 title = { Text("Waypoint", style = MaterialTheme.typography.headlineSmall) },
                 actions = {
+                    IconButton(onClick = onOpenTrips) { Icon(Icons.Rounded.Luggage, contentDescription = "Trips") }
                     IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.Insights, contentDescription = "Stats") }
                     IconButton(onClick = onOpenLogbook) { Icon(Icons.Rounded.History, contentDescription = "Logbook") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }

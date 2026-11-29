@@ -28,9 +28,9 @@ import java.time.format.DateTimeFormatter
 private val D = DateTimeFormatter.ofPattern("d MMM")
 
 @Composable
-internal fun TripCard(state: FlightDetailUiState, flightId: Long, times: TimeDisplay) {
+internal fun TripCard(state: FlightDetailUiState, flightId: Long, times: TimeDisplay, onOpenTrip: (Long) -> Unit) {
     val trip = state.trip
-    SectionCard(title = trip?.trip?.name ?: "Connection") {
+    SectionCard(title = trip?.trip?.name ?: "Connection", onClick = trip?.let { t -> { onOpenTrip(t.trip.id) } }) {
         if (trip != null) {
             val legs = trip.legs
             val index = legs.indexOfFirst { it.flight.id == flightId }
@@ -47,6 +47,7 @@ internal fun TripCard(state: FlightDetailUiState, flightId: Long, times: TimeDis
                     color = if (f.id == flightId) WaypointTheme.colors.textPrimary else WaypointTheme.colors.textTertiary,
                 )
             }
+            Text("Open trip ›", style = MaterialTheme.typography.labelLarge, color = WaypointTheme.colors.statusInAir, modifier = Modifier.padding(top = Spacing.sm))
             if (state.connections.isNotEmpty()) Spacer(Modifier.height(Spacing.md))
         }
         state.connections.forEach { c ->

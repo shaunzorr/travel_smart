@@ -23,6 +23,9 @@ import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
+import dev.waypoint.feature.trips.TripDetailDestination
+import dev.waypoint.feature.trips.TripsDestination
+import dev.waypoint.feature.trips.tripsScreens
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The only place features meet: each exposes its destinations, the app wires the edges. */
@@ -51,6 +54,8 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
             onOpenLogbook = { nav.navigate(LogbookDestination) { launchSingleTop = true } },
             onOpenStats = { nav.navigate(StatsDestination) { launchSingleTop = true } },
+            onOpenTrips = { nav.navigate(TripsDestination) { launchSingleTop = true } },
+            onOpenTrip = { nav.navigate(TripDetailDestination(it)) },
             onBack = { nav.popBackStack() },
         )
         statsScreen(
@@ -81,6 +86,11 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
                 ) { popUpTo(HomeDestination) }
             },
             onAdded = { id, notice -> nav.navigate(FlightDetailDestination(id, notice)) { popUpTo(HomeDestination) } },
+        )
+        tripsScreens(
+            onBack = { nav.popBackStack() },
+            onOpenTrip = { nav.navigate(TripDetailDestination(it)) },
+            onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
         )
         settingsScreen(onBack = { nav.popBackStack() })
     }
