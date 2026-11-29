@@ -26,6 +26,10 @@ import dev.waypoint.core.designsystem.component.SectionCard
 import dev.waypoint.core.designsystem.theme.Spacing
 import dev.waypoint.core.designsystem.theme.WaypointTheme
 import java.time.LocalDate
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
+
+private val LAST = java.time.format.DateTimeFormatter.ofPattern("d MMM, HH:mm")
 
 @Composable
 internal fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
@@ -47,8 +51,27 @@ internal fun BackupSection(vm: BackupViewModel = hiltViewModel()) {
     }
 
     SectionCard(title = "Backup") {
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Back up to Google", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (!state.googleBackup) "Off"
+                    else state.lastGoogleBackup?.let { "On · last backup ${LAST.format(it.atZone(java.time.ZoneId.systemDefault()))}" } ?: "On · first backup within ~24 h",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (state.googleBackup) WaypointTheme.colors.statusOnTime else WaypointTheme.colors.textTertiary,
+                )
+            }
+            androidx.compose.material3.Switch(checked = state.googleBackup, onCheckedChange = vm::setGoogleBackup)
+        }
         Text(
-            "An encrypted file you store wherever you like. Needed to move to a new phone — Waypoint never uploads anything. API keys aren't included.",
+            "Uses Android's backup to your Google account, end-to-end encrypted with your screen lock — Google can't read it, and nothing is uploaded if your phone can't encrypt it. " +
+                "Runs about once a day when charging on Wi-Fi. On a new phone, choose \"restore from Google\" during setup and your flights come back. Your AeroAPI key isn't included: re-enter it.",
+            style = MaterialTheme.typography.bodySmall,
+            color = WaypointTheme.colors.textSecondary,
+        )
+        androidx.compose.material3.HorizontalDivider(color = WaypointTheme.colors.outline, modifier = Modifier.padding(vertical = Spacing.sm))
+        Text(
+            "Or keep your own encrypted file (e.g. in Google Drive) — export here, restore from it on any phone. API keys aren't included.",
             style = MaterialTheme.typography.bodySmall,
             color = WaypointTheme.colors.textSecondary,
         )

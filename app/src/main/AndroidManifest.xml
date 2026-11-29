@@ -2,13 +2,16 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- allowBackup=false: "your data never leaves your phone" includes Google's cloud backup.
-         Phase 3 adds an explicit, encrypted, user-initiated export instead. -->
+    <!-- Google backup is opt-in (off by default) and end-to-end encrypted only:
+         WaypointBackupAgent backs up nothing unless enabled in Settings, and the rules require
+         client-side encryption. See res/xml/backup_rules.xml / data_extraction_rules.xml. -->
     <application
         android:name=".WaypointApplication"
-        android:allowBackup="false"
+        android:allowBackup="true"
+        android:backupAgent=".WaypointBackupAgent"
+        android:fullBackupOnly="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
-        android:fullBackupContent="false"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"

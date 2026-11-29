@@ -10,4 +10,5 @@ dependencies {
     implementation(project(":core:common"))
     implementation(libs.datastore.preferences)
     implementation(libs.tink.android)
+    implementation(libs.androidx.core.ktx)
 }

@@ -18,7 +18,13 @@ class SettingsRepository @Inject constructor(
     private val store: SettingsStore,
     private val keys: ApiKeyStore,
     private val profileDao: ProfileDao,
+    private val cloudBackup: dev.waypoint.core.datastore.CloudBackupPrefs,
 ) {
+    /** Opt-in Android/Google backup (end-to-end encrypted, off by default). */
+    val cloudBackupEnabled: Boolean get() = cloudBackup.enabled
+    val lastCloudBackup: java.time.Instant? get() = cloudBackup.lastBackup
+    fun setCloudBackup(on: Boolean) = cloudBackup.setEnabled(on)
+
     val settings: Flow<AppSettings> = store.settings
     val profile: Flow<Profile> = profileDao.observe().map { it?.toModel() ?: Profile() }
 

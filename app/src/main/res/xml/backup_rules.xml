@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 9–11 Auto Backup. Only runs when the user opted in (WaypointBackupAgent).
+     requireFlags="clientSideEncryption": skipped unless the backup is end-to-end encrypted
+     with the device screen lock. -->
+<full-backup-content>
+    <include domain="database" path="waypoint.db" requireFlags="clientSideEncryption" />
+    <include domain="database" path="waypoint.db-wal" requireFlags="clientSideEncryption" />
+    <include domain="database" path="waypoint.db-shm" requireFlags="clientSideEncryption" />
+    <include domain="file" path="datastore/settings.preferences_pb" requireFlags="clientSideEncryption" />
+    <include domain="sharedpref" path="cloud_backup.xml" requireFlags="clientSideEncryption" />
+</full-backup-content>

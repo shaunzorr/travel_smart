@@ -27,6 +27,10 @@ internal abstract class DataStoreModule {
         fun settings(@ApplicationContext context: Context): DataStore<Preferences> =
             PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("settings") }
 
+        @Provides @Singleton
+        fun cloudBackup(@ApplicationContext context: Context): dev.waypoint.core.datastore.CloudBackupPrefs =
+            dev.waypoint.core.datastore.CloudBackupPrefs(context)
+
         @Provides @Singleton @SecretsStore
         fun secrets(@ApplicationContext context: Context): DataStore<Preferences> =
             PreferenceDataStoreFactory.create { context.preferencesDataStoreFile("secrets") }

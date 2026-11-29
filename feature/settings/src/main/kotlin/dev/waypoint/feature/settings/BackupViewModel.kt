@@ -25,11 +25,21 @@ data class BackupUiState(
     val pendingImport: ByteArray? = null,
     /** Import: decoded and ready, awaiting the user's go-ahead. */
     val decoded: BackupDocument? = null,
+    val googleBackup: Boolean = false,
+    val lastGoogleBackup: java.time.Instant? = null,
 )
 
 @HiltViewModel
-class BackupViewModel @Inject constructor(private val repo: BackupRepository) : ViewModel() {
-    private val _state = MutableStateFlow(BackupUiState())
+class BackupViewModel @Inject constructor(
+    private val repo: BackupRepository,
+    private val settings: dev.waypoint.core.data.repository.SettingsRepository,
+) : ViewModel() {
+    private val _state = MutableStateFlow(BackupUiState(googleBackup = settings.cloudBackupEnabled, lastGoogleBackup = settings.lastCloudBackup))
+
+    fun setGoogleBackup(on: Boolean) {
+        settings.setCloudBackup(on)
+        _state.update { it.copy(googleBackup = on) }
+    }
     val state: StateFlow<BackupUiState> = _state.asStateFlow()
 
     fun export(password: CharArray) = viewModelScope.launch {
