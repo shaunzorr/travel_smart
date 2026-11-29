@@ -107,12 +107,14 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             CreditsSection()
             SystemSection()
             Text(
-                "Waypoint has no server and no account. Flights, bookings and keys stay on this phone; " +
-                    "the only network traffic is direct calls to FlightAware with your key.",
+                "Waypoint has no server and no account. Flights, bookings and keys stay on this phone. " +
+                    "Network calls go straight from the phone: FlightAware (your key), and if enabled Open-Meteo weather, " +
+                    "airline logos and NASA map tiles (airport/tile coordinates only).",
                 style = MaterialTheme.typography.bodySmall,
                 color = WaypointTheme.colors.textTertiary,
-                modifier = Modifier.padding(vertical = Spacing.lg),
+                modifier = Modifier.padding(top = Spacing.lg),
             )
+            VersionFooter()
         }
     }
 }
