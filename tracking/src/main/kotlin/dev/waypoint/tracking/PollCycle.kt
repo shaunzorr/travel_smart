@@ -22,10 +22,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** A flight together with what the planner wants done next. */
-data class FlightPlan(val item: FlightWithBooking, val state: TrackingState, val decision: PollDecision) {
+data class FlightPlan(
+    val item: FlightWithBooking,
+    val state: TrackingState,
+    val decision: PollDecision,
+    /** Settings → Notifications → Live departure countdown. */
+    val liveCountdownOn: Boolean = true,
+) {
     /** Polled by the foreground service (vs. WorkManager). */
     val wantsLiveService: Boolean
-        get() = decision.mode == PollMode.LIVE && item.booking?.notifications?.liveNotification != false
+        get() = decision.mode == PollMode.LIVE && liveCountdownOn && item.booking?.notifications?.liveNotification != false
 }
 
 /**
@@ -38,15 +44,17 @@ class PollCycle @Inject constructor(
     private val refresher: FlightRefresher,
     private val usage: UsageRepository,
     private val notifier: EventNotifier,
+    private val settings: dev.waypoint.core.data.repository.SettingsRepository,
     private val clock: AppClock,
 ) {
     suspend fun budgetLevel(): BudgetLevel = usage.budgetStatus().level
 
     suspend fun plans(now: Instant = clock.now()): List<FlightPlan> {
         val level = budgetLevel()
+        val live = settings.current().notifications.isOn(dev.waypoint.core.model.NotificationKind.LIVE_COUNTDOWN)
         return flights.trackable().mapNotNull { item ->
             val state = TrackingState.of(item.flight) ?: return@mapNotNull null
-            FlightPlan(item, state, PollingPlanner.decide(state, now, level))
+            FlightPlan(item, state, PollingPlanner.decide(state, now, level), live)
         }.filter { it.decision.mode != PollMode.NONE }
     }
 

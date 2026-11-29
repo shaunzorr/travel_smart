@@ -33,6 +33,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".reminders.StayReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".receiver.SystemEventsReceiver"
             android:exported="true">
             <intent-filter>

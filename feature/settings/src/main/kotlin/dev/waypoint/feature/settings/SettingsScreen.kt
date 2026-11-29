@@ -69,20 +69,21 @@ import dev.waypoint.core.designsystem.component.rememberHaptics
 import dev.waypoint.core.designsystem.theme.Spacing
 import dev.waypoint.core.designsystem.theme.WaypointTheme
 import dev.waypoint.core.domain.budget.BudgetLevel
+import dev.waypoint.core.model.NotificationKind
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneOffset
 import java.util.Locale
 
 @Composable
-internal fun SettingsRoute(onBack: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
+internal fun SettingsRoute(onBack: () -> Unit, onOpenNotifications: () -> Unit, viewModel: SettingsViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    SettingsScreen(state, viewModel, onBack)
+    SettingsScreen(state, viewModel, onBack, onOpenNotifications)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack: () -> Unit) {
+private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack: () -> Unit, onOpenNotifications: () -> Unit) {
     Scaffold(
         containerColor = WaypointTheme.colors.background,
         topBar = {
@@ -100,6 +101,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             ApiKeySection(state, vm)
             BudgetSection(state, vm)
             HomeSection(state, vm)
+            NotificationsEntry(state, onOpenNotifications)
             AlertsSection(state, vm)
             RemindersSection(state, vm)
             DataSourcesSection(state, vm)
@@ -284,21 +286,39 @@ private fun RemindersSection(state: SettingsUiState, vm: SettingsViewModel) {
     var buffer by remember(r.airportBufferMinutes) { mutableIntStateOf(r.airportBufferMinutes) }
     var drive by remember(r.driveMinutes) { mutableIntStateOf(r.driveMinutes) }
     var checkIn by remember(r.checkInHoursDefault) { mutableIntStateOf(r.checkInHoursDefault) }
-    SectionCard(title = "Reminders") {
-        SwitchRow("Check-in opens", r.checkIn) { vm.setReminders(r.copy(checkIn = it)) }
-        if (r.checkIn) {
+    val n = state.settings.notifications
+    SectionCard(title = "Reminder timing") {
+        if (n.isOn(NotificationKind.CHECK_IN_OPENS)) {
             Text("Default ${checkIn} h before departure (EK, SQ, CX, QR use 48 h)", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary)
             Slider(value = checkIn.toFloat(), onValueChange = { checkIn = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(checkInHoursDefault = checkIn)) }, valueRange = 12f..72f, steps = 4)
         }
-        SwitchRow("Leave for the airport", r.leaveForAirport) { vm.setReminders(r.copy(leaveForAirport = it)) }
-        if (r.leaveForAirport) {
+        if (n.isOn(NotificationKind.LEAVE_FOR_AIRPORT)) {
             Text("Be at the airport ${buffer} min before · ${drive} min drive", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary)
             Slider(value = buffer.toFloat(), onValueChange = { buffer = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(airportBufferMinutes = buffer)) }, valueRange = 30f..240f, steps = 13)
             Slider(value = drive.toFloat(), onValueChange = { drive = it.toInt() }, onValueChangeFinished = { vm.setReminders(r.copy(driveMinutes = drive)) }, valueRange = 0f..180f, steps = 35)
             Text("Recalculates when your flight is delayed. Override per flight in its booking.", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
         }
-        SwitchRow("Boarding soon (45 min before)", r.boardingSoon) { vm.setReminders(r.copy(boardingSoon = it)) }
-        SwitchRow("Passport < 6 months from travel", r.passport) { vm.setReminders(r.copy(passport = it)) }
+        if (!n.isOn(NotificationKind.CHECK_IN_OPENS) && !n.isOn(NotificationKind.LEAVE_FOR_AIRPORT)) {
+            Text("Check-in and leave-for-airport reminders are off (Notifications).", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
+        }
+    }
+}
+
+@Composable
+private fun NotificationsEntry(state: SettingsUiState, onOpen: () -> Unit) {
+    val n = state.settings.notifications
+    SectionCard(title = "Notifications", onClick = onOpen) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("${n.enabledCount} of ${NotificationKind.entries.size} types on", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    "Delays, gates, reminders, stays, live countdown. Turn any of them off.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WaypointTheme.colors.textSecondary,
+                )
+            }
+            Text("›", style = MaterialTheme.typography.headlineSmall, color = WaypointTheme.colors.textTertiary)
+        }
     }
 }
 

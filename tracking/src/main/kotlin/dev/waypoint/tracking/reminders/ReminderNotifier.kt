@@ -39,6 +39,22 @@ class ReminderNotifier @Inject constructor(@ApplicationContext private val conte
         post(ReminderScheduler.requestCode(r.flightId, r.type), b)
     }
 
+    fun showStay(r: dev.waypoint.core.domain.reminders.StayReminder) {
+        val channel = when (r.type) {
+            dev.waypoint.core.domain.reminders.StayReminderType.CHECK_IN -> NotificationChannels.STAY_CHECK_IN
+            dev.waypoint.core.domain.reminders.StayReminderType.CHECK_OUT -> NotificationChannels.STAY_CHECK_OUT
+        }
+        val b = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_stat_waypoint)
+            .setContentTitle(r.title)
+            .setContentText(r.text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(r.text))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setContentIntent(FlightIntents.openTrip(context, r.tripId))
+        post(StayReminderScheduler.requestCode(r.stayId, r.type), b)
+    }
+
     fun passport(f: Flight, expiry: LocalDate) {
         val text = "Your passport expires $expiry, less than 6 months after ${f.label} to ${f.destination.displayCity} on ${f.localDepartureDate}. Many countries refuse entry — check the rules now."
         post(600_000 + f.id.toInt(), base(NotificationChannels.PASSPORT, "Passport expiry warning", text, f.id))

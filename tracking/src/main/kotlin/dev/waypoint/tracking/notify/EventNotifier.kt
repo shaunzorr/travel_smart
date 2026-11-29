@@ -16,6 +16,7 @@ import dev.waypoint.core.model.Booking
 import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightEvent
 import dev.waypoint.core.model.FlightEventType
+import dev.waypoint.core.model.NotificationKind
 import dev.waypoint.tracking.R
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -33,14 +34,15 @@ class EventNotifier @Inject constructor(
     suspend fun notify(flight: Flight, booking: Booking?, events: List<FlightEvent>): List<Long> {
         if (events.isEmpty() || !canPost()) return emptyList()
         val prefs = booking?.notifications
-        val quiet = settings.current().quietHours
+        val current = settings.current()
+        val quiet = current.quietHours
         // Quiet hours follow where the phone is (device zone), not home: night is local night.
         val zone = clock.zone()
         val nm = NotificationManagerCompat.from(context)
         val shown = mutableListOf<Long>()
         for (e in events) {
             val allowed = if (e.type in inboundTypes) prefs?.inboundWarnings ?: true else prefs?.changes ?: true
-            if (!allowed) continue
+            if (!allowed || !current.notifications.isOn(NotificationKind.forEvent(e.type))) continue
             val delivery = NotificationPolicy.delivery(e.type, clock.now(), zone, quiet, flight.live.departure.best)
             val n = NotificationCompat.Builder(context, NotificationChannels.idFor(e.type))
                 .setSmallIcon(R.drawable.ic_stat_waypoint)
@@ -66,8 +68,8 @@ class EventNotifier @Inject constructor(
     }
 
     /** A delay squeezed a connection below the threshold (or made it look missed). */
-    fun notifyConnection(c: dev.waypoint.core.domain.trips.Connection) {
-        if (!canPost()) return
+    suspend fun notifyConnection(c: dev.waypoint.core.domain.trips.Connection) {
+        if (!canPost() || !settings.current().notifications.isOn(NotificationKind.TIGHT_CONNECTION)) return
         val text = if (c.isMissed) {
             "${c.inbound.label} now arrives after ${c.outbound.label} departs. Your connection at ${c.airportCode} looks missed — contact the airline."
         } else {

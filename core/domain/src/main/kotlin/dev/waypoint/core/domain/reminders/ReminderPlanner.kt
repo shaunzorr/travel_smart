@@ -3,6 +3,8 @@ package dev.waypoint.core.domain.reminders
 import dev.waypoint.core.common.time.TimeFormats
 import dev.waypoint.core.model.Booking
 import dev.waypoint.core.model.Flight
+import dev.waypoint.core.model.NotificationKind
+import dev.waypoint.core.model.NotificationSettings
 import dev.waypoint.core.model.ReminderSettings
 import java.net.URLEncoder
 import java.time.Duration
@@ -40,7 +42,14 @@ object ReminderPlanner {
         "EK" to 48, "SQ" to 48, "CX" to 48, "QR" to 48,
     )
 
-    fun plan(flight: Flight, booking: Booking?, settings: ReminderSettings, now: Instant, use24Hour: Boolean): List<Reminder> {
+    fun plan(
+        flight: Flight,
+        booking: Booking?,
+        settings: ReminderSettings,
+        now: Instant,
+        use24Hour: Boolean,
+        notifications: NotificationSettings = NotificationSettings(),
+    ): List<Reminder> {
         if (flight.isHistorical || flight.live.isCancelled || flight.live.hasDeparted) return emptyList()
         val sched = flight.live.departure.scheduled ?: return emptyList()
         val expected = flight.live.departure.best ?: sched
@@ -49,7 +58,7 @@ object ReminderPlanner {
         val label = flight.label
         val out = mutableListOf<Reminder>()
 
-        if (settings.checkIn) {
+        if (notifications.isOn(NotificationKind.CHECK_IN_OPENS)) {
             val airline = flight.ident?.airlineIata
             val hours = CHECK_IN_HOURS[airline] ?: settings.checkInHoursDefault
             val at = booking?.checkInOpensAt ?: sched.minus(Duration.ofHours(hours.toLong()))
@@ -62,7 +71,7 @@ object ReminderPlanner {
             )
         }
 
-        if (settings.leaveForAirport) {
+        if (notifications.isOn(NotificationKind.LEAVE_FOR_AIRPORT)) {
             val buffer = Duration.ofMinutes((booking?.leaveBufferMinutes ?: settings.airportBufferMinutes).toLong())
             val drive = Duration.ofMinutes((booking?.driveMinutes ?: settings.driveMinutes).toLong())
             val at = expected.minus(buffer).minus(drive)
@@ -75,7 +84,7 @@ object ReminderPlanner {
             )
         }
 
-        if (settings.boardingSoon) {
+        if (notifications.isOn(NotificationKind.BOARDING_SOON)) {
             val gate = flight.live.departureGate
             out += Reminder(
                 flight.id, ReminderType.BOARDING_SOON, expected.minus(BOARDING_LEAD),

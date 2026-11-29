@@ -44,6 +44,7 @@ class SettingsRepository @Inject constructor(
     suspend fun setShowWeather(b: Boolean) = store.setShowWeather(b)
     suspend fun setShowLogos(b: Boolean) = store.setShowLogos(b)
     suspend fun setReminders(r: dev.waypoint.core.model.ReminderSettings) = store.setReminders(r)
+    suspend fun setNotifications(n: dev.waypoint.core.model.NotificationSettings) = store.setNotifications(n)
     suspend fun passportWarnedFlights() = store.passportWarnedFlights()
     suspend fun markPassportWarned(flightId: Long) = store.markPassportWarned(flightId)
     suspend fun saveProfile(p: Profile) = profileDao.upsert(p.toEntity())

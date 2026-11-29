@@ -12,3 +12,8 @@ dependencies {
     implementation(libs.tink.android)
     implementation(libs.androidx.core.ktx)
 }
+
+dependencies {
+    testImplementation(libs.junit)
+    testImplementation(libs.truth)
+}

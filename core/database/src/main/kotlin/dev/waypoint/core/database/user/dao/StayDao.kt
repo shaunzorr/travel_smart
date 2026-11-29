@@ -15,6 +15,10 @@ interface StayDao {
     @Query("SELECT * FROM stays")
     suspend fun getAll(): List<StayEntity>
 
+    /** Stays not yet checked out of by [date] (reminder planning). */
+    @Query("SELECT * FROM stays WHERE check_out >= :date")
+    suspend fun endingOnOrAfter(date: java.time.LocalDate): List<StayEntity>
+
     @Query("SELECT * FROM stays WHERE id = :id")
     suspend fun get(id: Long): StayEntity?
 

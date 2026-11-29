@@ -10,6 +10,8 @@ import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightIdent
 import dev.waypoint.core.model.FlightLiveData
 import dev.waypoint.core.model.FlightStatus
+import dev.waypoint.core.model.NotificationKind
+import dev.waypoint.core.model.NotificationSettings
 import dev.waypoint.core.model.ReminderSettings
 import java.time.Duration
 import java.time.Instant
@@ -59,7 +61,7 @@ class ReminderPlannerTest {
     @Test fun `past times, disabled types, departed and cancelled are dropped`() {
         val late = dep.minus(Duration.ofHours(2))
         assertThat(ReminderPlanner.plan(flight(), null, ReminderSettings(), late, false).map { it.type }).containsExactly(ReminderType.BOARDING_SOON)
-        assertThat(ReminderPlanner.plan(flight(), null, ReminderSettings(checkIn = false, leaveForAirport = false, boardingSoon = false), now, false)).isEmpty()
+        assertThat(ReminderPlanner.plan(flight(), null, ReminderSettings(), now, false, NotificationSettings(setOf(NotificationKind.CHECK_IN_OPENS, NotificationKind.LEAVE_FOR_AIRPORT, NotificationKind.BOARDING_SOON)))).isEmpty()
         assertThat(ReminderPlanner.plan(flight(status = FlightStatus.DEPARTED), null, ReminderSettings(), now, false)).isEmpty()
         assertThat(ReminderPlanner.plan(flight(status = FlightStatus.CANCELLED), null, ReminderSettings(), now, false)).isEmpty()
     }

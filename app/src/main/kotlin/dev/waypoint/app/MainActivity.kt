@@ -14,14 +14,13 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import dagger.hilt.android.AndroidEntryPoint
 import dev.waypoint.app.navigation.WaypointNavHost
 import dev.waypoint.core.designsystem.theme.WaypointTheme
-import dev.waypoint.tracking.notify.FlightIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
-    /** Flight id from a notification tap, consumed by the nav host. */
-    private val pendingFlight = MutableStateFlow<Long?>(null)
+    /** Target of a notification/widget tap, consumed by the nav host. */
+    private val pendingLink = MutableStateFlow<dev.waypoint.app.navigation.DeepLink?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -34,7 +33,7 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(Unit) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
                 }
-                WaypointNavHost(pendingFlight)
+                WaypointNavHost(pendingLink)
             }
         }
     }
@@ -45,7 +44,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        val id = intent?.getLongExtra(FlightIntents.EXTRA_FLIGHT_ID, -1L) ?: -1L
-        if (id > 0) pendingFlight.value = id
+        dev.waypoint.app.navigation.DeepLink.from(intent)?.let { pendingLink.value = it }
     }
 }

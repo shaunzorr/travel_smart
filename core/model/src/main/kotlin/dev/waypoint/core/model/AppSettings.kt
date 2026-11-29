@@ -15,6 +15,8 @@ data class AppSettings(
     val showAirlineLogos: Boolean = true,
     val hasApiKey: Boolean = false,
     val reminders: ReminderSettings = ReminderSettings(),
+    /** Which notification kinds are on (Settings → Notifications). */
+    val notifications: NotificationSettings = NotificationSettings(),
 ) {
     companion object {
         /** AeroAPI Personal tier monthly free allowance. */
@@ -22,11 +24,8 @@ data class AppSettings(
     }
 }
 
+/** Reminder timing. Whether each reminder is on lives in [NotificationSettings]. */
 data class ReminderSettings(
-    val checkIn: Boolean = true,
-    val leaveForAirport: Boolean = true,
-    val boardingSoon: Boolean = true,
-    val passport: Boolean = true,
     /** Used when the airline isn't in the built-in table. */
     val checkInHoursDefault: Int = 24,
     /** How long before departure you want to be at the airport. */

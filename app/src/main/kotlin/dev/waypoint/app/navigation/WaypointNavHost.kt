@@ -21,6 +21,7 @@ import dev.waypoint.feature.scan.ScanDestination
 import dev.waypoint.feature.scan.scanScreen
 import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
+import dev.waypoint.feature.settings.NotificationsDestination
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
 import dev.waypoint.feature.trips.StayEditDestination
@@ -31,13 +32,16 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /** The only place features meet: each exposes its destinations, the app wires the edges. */
 @Composable
-fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
+fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
     val nav = rememberNavController()
-    val deepLink by pendingFlight.collectAsState()
+    val deepLink by pendingLink.collectAsState()
     LaunchedEffect(deepLink) {
         deepLink?.let {
-            nav.navigate(FlightDetailDestination(it)) { launchSingleTop = true }
-            pendingFlight.value = null
+            when (it) {
+                is DeepLink.Flight -> nav.navigate(FlightDetailDestination(it.id)) { launchSingleTop = true }
+                is DeepLink.Trip -> nav.navigate(TripDetailDestination(it.id)) { launchSingleTop = true }
+            }
+            pendingLink.value = null
         }
     }
     NavHost(
@@ -94,6 +98,9 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
             onEditStay = { trip, stay -> nav.navigate(StayEditDestination(trip, stay)) },
         )
-        settingsScreen(onBack = { nav.popBackStack() })
+        settingsScreen(
+            onBack = { nav.popBackStack() },
+            onOpenNotifications = { nav.navigate(NotificationsDestination) { launchSingleTop = true } },
+        )
     }
 }

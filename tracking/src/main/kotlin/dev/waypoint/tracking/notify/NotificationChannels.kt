@@ -27,6 +27,9 @@ object NotificationChannels {
     const val LIVE = "live_tracking"
     const val CONNECTIONS = "tight_connections"
     const val PASSPORT = "reminder_passport"
+    const val STAY_CHECK_IN = "stay_check_in"
+    const val STAY_CHECK_OUT = "stay_check_out"
+    private const val GROUP_STAYS = "stays"
     private const val GROUP_REMINDERS = "reminders"
 
     fun reminderChannel(t: dev.waypoint.core.domain.reminders.ReminderType) = "reminder_" + t.name.lowercase()
@@ -70,6 +73,7 @@ object NotificationChannels {
                 NotificationChannelGroup(GROUP_CHANGES, "Flight changes"),
                 NotificationChannelGroup(GROUP_AIRCRAFT, "Your aircraft"),
                 NotificationChannelGroup(GROUP_REMINDERS, "Reminders"),
+                NotificationChannelGroup(GROUP_STAYS, "Stays"),
             ),
         )
         val channels = FlightEventType.entries.map { t ->
@@ -83,6 +87,10 @@ object NotificationChannels {
             NotificationChannel(reminderChannel(t), label, NotificationManager.IMPORTANCE_HIGH).apply { group = GROUP_REMINDERS }
         } + NotificationChannel(PASSPORT, "Passport expiry", NotificationManager.IMPORTANCE_DEFAULT).apply {
             group = GROUP_REMINDERS
+        } + NotificationChannel(STAY_CHECK_IN, "Stay check-in", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            group = GROUP_STAYS
+        } + NotificationChannel(STAY_CHECK_OUT, "Stay check-out", NotificationManager.IMPORTANCE_HIGH).apply {
+            group = GROUP_STAYS
         } + NotificationChannel(CONNECTIONS, "Tight connections", NotificationManager.IMPORTANCE_HIGH).apply {
             group = GROUP_CHANGES
         } + NotificationChannel(LIVE, "Live departure countdown", NotificationManager.IMPORTANCE_LOW).apply {

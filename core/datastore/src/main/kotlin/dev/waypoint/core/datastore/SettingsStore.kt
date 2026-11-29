@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import dev.waypoint.core.model.AppSettings
+import dev.waypoint.core.model.NotificationSettings
 import dev.waypoint.core.model.QuietHours
 import dev.waypoint.core.model.ReminderSettings
 import java.time.LocalTime
@@ -34,6 +35,8 @@ class SettingsStore @Inject constructor(
         val useMiles = booleanPreferencesKey("use_miles")
         val weather = booleanPreferencesKey("show_weather")
         val logos = booleanPreferencesKey("show_logos")
+        val notificationsOff = androidx.datastore.preferences.core.stringSetPreferencesKey("notifications_off")
+        // Legacy (pre-notification-manager) reminder switches: read once, migrated on first write.
         val remCheckIn = booleanPreferencesKey("rem_check_in")
         val remLeave = booleanPreferencesKey("rem_leave")
         val remBoarding = booleanPreferencesKey("rem_boarding")
@@ -67,15 +70,12 @@ class SettingsStore @Inject constructor(
             showAirlineLogos = p[Keys.logos] ?: d.showAirlineLogos,
             reminders = d.reminders.let { r ->
                 ReminderSettings(
-                    checkIn = p[Keys.remCheckIn] ?: r.checkIn,
-                    leaveForAirport = p[Keys.remLeave] ?: r.leaveForAirport,
-                    boardingSoon = p[Keys.remBoarding] ?: r.boardingSoon,
-                    passport = p[Keys.remPassport] ?: r.passport,
                     checkInHoursDefault = p[Keys.checkInHours] ?: r.checkInHoursDefault,
                     airportBufferMinutes = p[Keys.bufferMin] ?: r.airportBufferMinutes,
                     driveMinutes = p[Keys.driveMin] ?: r.driveMinutes,
                 )
             },
+            notifications = notifications(p),
         )
     }
 
@@ -91,12 +91,21 @@ class SettingsStore @Inject constructor(
     suspend fun setTurnaround(minutes: Int) {
         dataStore.edit { it[Keys.turnaround] = minutes.coerceIn(10, 240) }
     }
+    /** Writes the full set and drops the legacy reminder switches it now includes. */
+    suspend fun setNotifications(n: NotificationSettings) {
+        dataStore.edit {
+            it[Keys.notificationsOff] = NotificationPrefsCodec.encode(n)
+            it.remove(Keys.remCheckIn); it.remove(Keys.remLeave); it.remove(Keys.remBoarding); it.remove(Keys.remPassport)
+        }
+    }
+
+    private fun notifications(p: Preferences): NotificationSettings = NotificationPrefsCodec.decode(
+        p[Keys.notificationsOff],
+        NotificationPrefsCodec.Legacy(p[Keys.remCheckIn], p[Keys.remLeave], p[Keys.remBoarding], p[Keys.remPassport]),
+    )
+
     suspend fun setReminders(r: ReminderSettings) {
         dataStore.edit {
-            it[Keys.remCheckIn] = r.checkIn
-            it[Keys.remLeave] = r.leaveForAirport
-            it[Keys.remBoarding] = r.boardingSoon
-            it[Keys.remPassport] = r.passport
             it[Keys.checkInHours] = r.checkInHoursDefault.coerceIn(1, 168)
             it[Keys.bufferMin] = r.airportBufferMinutes.coerceIn(0, 360)
             it[Keys.driveMin] = r.driveMinutes.coerceIn(0, 360)

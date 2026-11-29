@@ -48,6 +48,7 @@ class TripRepository @Inject constructor(
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val clock: AppClock,
+    private val tracking: javax.inject.Provider<dev.waypoint.core.data.tracking.TrackingController>,
 ) {
     private val airportCache = ConcurrentHashMap<String, Airport>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
@@ -113,11 +114,21 @@ class TripRepository @Inject constructor(
 
     suspend fun stay(id: Long): Stay? = stayDao.get(id)?.toModel()
 
-    /** Inserts or updates; returns the stay's id. */
-    suspend fun saveStay(stay: Stay): Long =
-        if (stay.id == 0L) stayDao.insert(stay.toEntity()) else stay.id.also { stayDao.update(stay.toEntity()) }
+    /** Stays you haven't checked out of yet (a day of slack for time zones). */
+    suspend fun currentAndUpcomingStays(): List<Stay> =
+        stayDao.endingOnOrAfter(java.time.LocalDate.now(clock.zone()).minusDays(1)).map { it.toModel() }
 
-    suspend fun deleteStay(id: Long) = stayDao.delete(id)
+    /** Inserts or updates, then re-plans reminders; returns the stay's id. */
+    suspend fun saveStay(stay: Stay): Long {
+        val id = if (stay.id == 0L) stayDao.insert(stay.toEntity()) else stay.id.also { stayDao.update(stay.toEntity()) }
+        tracking.get().reschedule()
+        return id
+    }
+
+    suspend fun deleteStay(id: Long) {
+        stayDao.delete(id)
+        tracking.get().reschedule()
+    }
 
     suspend fun rename(tripId: Long, name: String) = trips.rename(tripId, name.trim().ifEmpty { "Trip" })
 

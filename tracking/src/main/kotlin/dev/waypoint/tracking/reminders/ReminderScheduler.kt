@@ -38,7 +38,7 @@ class ReminderScheduler @Inject constructor(
         val now = clock.now()
         val upcoming = flights.trackable().filter { !it.flight.isHistorical }
         for (item in upcoming) {
-            val planned = ReminderPlanner.plan(item.flight, item.booking, s.reminders, now, s.use24HourClock).associateBy { it.type }
+            val planned = ReminderPlanner.plan(item.flight, item.booking, s.reminders, now, s.use24HourClock, s.notifications).associateBy { it.type }
             for (type in ReminderType.entries) {
                 val pi = pendingIntent(item.flight.id, type)
                 val r = planned[type]
@@ -54,7 +54,7 @@ class ReminderScheduler @Inject constructor(
         val s = settings.current()
         val now = clock.now()
         // Plan as if slightly earlier so a reminder firing right on time still counts as future.
-        val r = ReminderPlanner.plan(item.flight, item.booking, s.reminders, now.minus(TOLERANCE), s.use24HourClock)
+        val r = ReminderPlanner.plan(item.flight, item.booking, s.reminders, now.minus(TOLERANCE), s.use24HourClock, s.notifications)
             .firstOrNull { it.type == type } ?: return null
         val early = java.time.Duration.between(now, r.at)
         return if (early <= TOLERANCE) r to item else null // moved later (e.g. a delay): the new alarm handles it
@@ -62,7 +62,7 @@ class ReminderScheduler @Inject constructor(
 
     private suspend fun checkPassport(upcoming: List<FlightWithBooking>) {
         val s = settings.current()
-        if (!s.reminders.passport) return
+        if (!s.notifications.isOn(dev.waypoint.core.model.NotificationKind.PASSPORT)) return
         val expiry = settings.currentProfile().passportExpiry ?: return
         val warned = settings.passportWarnedFlights()
         for (item in upcoming) {
