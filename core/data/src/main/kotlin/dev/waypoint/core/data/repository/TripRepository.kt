@@ -4,7 +4,9 @@ import androidx.room.withTransaction
 import dev.waypoint.core.common.time.AppClock
 import dev.waypoint.core.database.mapper.toModel
 import dev.waypoint.core.database.user.WaypointDatabase
+import dev.waypoint.core.database.mapper.toEntity
 import dev.waypoint.core.database.user.dao.FlightDao
+import dev.waypoint.core.database.user.dao.StayDao
 import dev.waypoint.core.database.user.dao.TripDao
 import dev.waypoint.core.database.user.entity.TripEntity
 import dev.waypoint.core.domain.trips.TripPhase
@@ -12,6 +14,7 @@ import dev.waypoint.core.domain.trips.TripSummaries
 import dev.waypoint.core.domain.trips.TripSummary
 import dev.waypoint.core.model.Airport
 import dev.waypoint.core.model.FlightWithBooking
+import dev.waypoint.core.model.Stay
 import dev.waypoint.core.model.Trip
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -20,13 +23,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 
-/** A trip with its legs; dates derive from the legs (and, later, hotels). */
-data class TripWithFlights(val trip: Trip, val flights: List<FlightWithBooking>) {
+/** A trip with its legs and stays; dates derive from both. */
+data class TripWithFlights(val trip: Trip, val flights: List<FlightWithBooking>, val stays: List<Stay> = emptyList()) {
     val legs get() = flights.sortedBy { it.flight.live.departure.best }
-    val startDate get() = legs.firstOrNull()?.flight?.localDepartureDate
-    val endDate get() = legs.lastOrNull()?.flight?.let { f ->
-        f.live.arrival.best?.atZone(f.destination.timeZone)?.toLocalDate() ?: f.localDepartureDate
-    }
+    val startDate get() = listOfNotNull(legs.firstOrNull()?.flight?.localDepartureDate, stays.minOfOrNull { it.checkIn }).minOrNull()
+    val endDate get() = listOfNotNull(
+        legs.lastOrNull()?.flight?.let { f -> f.live.arrival.best?.atZone(f.destination.timeZone)?.toLocalDate() ?: f.localDepartureDate },
+        stays.maxOfOrNull { it.checkOut },
+    ).maxOrNull()
 }
 
 /** A trip plus its offline roll-up (distance, time, gaps, phase) and the airports it touches. */
@@ -40,6 +44,7 @@ class TripRepository @Inject constructor(
     private val db: WaypointDatabase,
     private val trips: TripDao,
     private val flightDao: FlightDao,
+    private val stayDao: StayDao,
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val clock: AppClock,
@@ -47,9 +52,10 @@ class TripRepository @Inject constructor(
     private val airportCache = ConcurrentHashMap<String, Airport>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
-    fun observeTrips(): Flow<List<TripWithFlights>> = combine(trips.observeAll(), flights.observeFlights()) { ts, fs ->
+    fun observeTrips(): Flow<List<TripWithFlights>> = combine(trips.observeAll(), flights.observeFlights(), stayDao.observeAll()) { ts, fs, ss ->
         val byTrip = fs.groupBy { it.flight.tripId }
-        ts.map { t -> TripWithFlights(t.toModel(), byTrip[t.id].orEmpty()) }
+        val staysByTrip = ss.map { it.toModel() }.groupBy { it.tripId }
+        ts.map { t -> TripWithFlights(t.toModel(), byTrip[t.id].orEmpty(), staysByTrip[t.id].orEmpty()) }
             .sortedByDescending { it.startDate }
     }
 
@@ -58,7 +64,7 @@ class TripRepository @Inject constructor(
         val now = clock.now()
         val all = list.map { overview(it, now) }
         val (past, current) = all.partition { it.summary.phase == TripPhase.COMPLETED || it.summary.phase == TripPhase.EMPTY }
-        current.sortedWith(compareBy({ it.summary.phase != TripPhase.IN_PROGRESS }, { it.summary.start })) +
+        current.sortedWith(compareBy(nullsLast<java.time.LocalDate>()) { o: TripOverview -> if (o.summary.phase == TripPhase.IN_PROGRESS) java.time.LocalDate.MIN else o.summary.start }) +
             past.sortedByDescending { it.summary.start }
     }
 
@@ -69,7 +75,7 @@ class TripRepository @Inject constructor(
     private suspend fun overview(t: TripWithFlights, now: java.time.Instant): TripOverview {
         val codes = t.flights.flatMap { listOf(it.flight.origin.code, it.flight.destination.code) }.toSet()
         val airports = codes.mapNotNull { airport(it)?.let { a -> it to a } }.toMap()
-        return TripOverview(t, TripSummaries.of(t.flights.map { it.flight }, airports::get, now), airports)
+        return TripOverview(t, TripSummaries.of(t.flights.map { it.flight }, airports::get, now, t.stays), airports)
     }
 
     private suspend fun airport(code: String): Airport? {
@@ -80,34 +86,42 @@ class TripRepository @Inject constructor(
 
     suspend fun createAndAssign(name: String, flightId: Long): Long = create(name, listOf(flightId))
 
-    /** Creates a trip holding [flightIds] (moving them from any other trip). An empty trip is never stored. */
-    suspend fun create(name: String, flightIds: List<Long>): Long {
-        require(flightIds.isNotEmpty()) { "A trip needs at least one flight" }
-        return db.withTransaction {
-            val id = trips.insert(TripEntity(name = name.trim().ifEmpty { "Trip" }))
-            flightIds.forEach { flightDao.setTrip(it, id) }
-            trips.deleteEmpty()
-            id
-        }
+    /**
+     * Creates a trip holding [flightIds] (moving them from other trips; a trip left with nothing
+     * is removed). With no flights it starts empty, for a trip planned around stays.
+     */
+    suspend fun create(name: String, flightIds: List<Long>): Long = db.withTransaction {
+        val id = trips.insert(TripEntity(name = name.trim().ifEmpty { "Trip" }))
+        flightIds.forEach { move(it, id) }
+        id
     }
 
     suspend fun assign(flightId: Long, tripId: Long?) {
-        db.withTransaction {
-            flightDao.setTrip(flightId, tripId)
-            trips.deleteEmpty()
-        }
+        db.withTransaction { move(flightId, tripId) }
     }
 
     suspend fun addFlights(tripId: Long, flightIds: List<Long>) {
-        db.withTransaction {
-            flightIds.forEach { flightDao.setTrip(it, tripId) }
-            trips.deleteEmpty()
-        }
+        db.withTransaction { flightIds.forEach { move(it, tripId) } }
     }
+
+    /** Only the trip a flight leaves can become empty, so only that one is checked. */
+    private suspend fun move(flightId: Long, tripId: Long?) {
+        val previous = flightDao.get(flightId)?.tripId
+        flightDao.setTrip(flightId, tripId)
+        if (previous != null && previous != tripId) trips.deleteIfEmpty(previous)
+    }
+
+    suspend fun stay(id: Long): Stay? = stayDao.get(id)?.toModel()
+
+    /** Inserts or updates; returns the stay's id. */
+    suspend fun saveStay(stay: Stay): Long =
+        if (stay.id == 0L) stayDao.insert(stay.toEntity()) else stay.id.also { stayDao.update(stay.toEntity()) }
+
+    suspend fun deleteStay(id: Long) = stayDao.delete(id)
 
     suspend fun rename(tripId: Long, name: String) = trips.rename(tripId, name.trim().ifEmpty { "Trip" })
 
-    /** Deletes the trip only; its flights stay, ungrouped. */
+    /** Deletes the trip and its stays; its flights stay, ungrouped. */
     suspend fun delete(tripId: Long) {
         db.withTransaction {
             flightDao.clearTrip(tripId)

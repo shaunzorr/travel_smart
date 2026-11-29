@@ -89,7 +89,7 @@ class BackupViewModel @Inject constructor(
         _state.update {
             BackupUiState(
                 message = s.fold(
-                    { r -> "Restored ${r.added} flight(s)" + if (r.skippedDuplicates > 0) ", skipped ${r.skippedDuplicates} already here" else "" },
+                    { r -> "Restored ${r.added} flight(s)" + (if (r.stays > 0) " and ${r.stays} stay(s)" else "") + if (r.skippedDuplicates > 0) ", skipped ${r.skippedDuplicates} already here" else "" },
                     { e -> "Restore failed: ${e.message}" },
                 ),
             )

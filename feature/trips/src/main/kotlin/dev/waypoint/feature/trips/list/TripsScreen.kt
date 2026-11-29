@@ -75,7 +75,7 @@ internal fun TripsScreen(state: TripsUiState, onBack: () -> Unit, onOpenTrip: (L
             EmptyState(
                 Icons.Rounded.Luggage,
                 "No trips yet",
-                "Group flights into a trip to see the whole journey: dates, layovers, nights away, distance and a map.",
+                "Group flights and stays into a trip to see the whole journey: dates, layovers, where you sleep each night, distance and a map.",
                 Modifier.padding(padding),
             )
         } else {
@@ -101,6 +101,7 @@ internal fun TripsScreen(state: TripsUiState, onBack: () -> Unit, onOpenTrip: (L
             choices = state.choices,
             askName = true,
             confirmLabel = "Create trip",
+            allowEmpty = true,
             onDismiss = { creating = false },
             onConfirm = { name, ids -> onCreate(name, ids); creating = false },
         )
@@ -126,8 +127,11 @@ private fun TripListCard(o: TripOverview, miles: Boolean, today: LocalDate, onCl
             color = WaypointTheme.colors.textSecondary,
         )
         Spacer(Modifier.height(Spacing.sm))
+        o.trip.stays.firstOrNull { it.isTonight(today) }?.let { t ->
+            Text("Tonight: ${t.name}", style = MaterialTheme.typography.titleSmall, color = WaypointTheme.colors.statusInAir, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         Column {
-            Text(s.route, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (s.route.isNotEmpty()) Text(s.route, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(TripFormat.statsLine(s, miles), style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
         }
     }

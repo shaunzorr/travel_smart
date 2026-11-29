@@ -8,6 +8,8 @@ import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightIdent
 import dev.waypoint.core.model.FlightLiveData
 import dev.waypoint.core.model.FlightStatus
+import dev.waypoint.core.model.Stay
+import java.time.LocalTime
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -85,5 +87,59 @@ class TripSummaryTest {
     @Test fun `suggests a name`() {
         assertThat(TripSummaries.suggestName(listOf(out, back))).isEqualTo("Tokyo")
         assertThat(TripSummaries.suggestName(listOf(ceb, out))).isEqualTo("Cebu → Tokyo")
+    }
+
+    private fun stay(name: String, checkIn: String, checkOut: String, zone: ZoneId = tyo, inTime: LocalTime? = null) = Stay(
+        id = id++, tripId = 1, name = name, checkIn = LocalDate.parse(checkIn), checkOut = LocalDate.parse(checkOut),
+        checkInTime = inTime, timeZone = zone, createdAt = Instant.EPOCH,
+    )
+
+    @Test fun `stays extend dates, count nights and cover the gap they explain`() {
+        val hotel = stay("Gracery", "2026-12-10", "2026-12-14")
+        val ryokan = stay("Ryokan", "2026-12-14", "2026-12-17")
+        val after = stay("Beach", "2026-12-17", "2026-12-20", mnl)
+        val s = TripSummaries.of(listOf(ceb, out, back), airports::get, Instant.parse("2026-12-01T00:00:00Z"), listOf(after, ryokan, hotel))
+        assertThat(s.end).isEqualTo(LocalDate.of(2026, 12, 20))
+        assertThat(s.days).isEqualTo(11)
+        assertThat(s.stays).isEqualTo(3)
+        assertThat(s.stayNights).isEqualTo(10)
+        val (layover, tokyo) = s.gaps
+        assertThat(layover.stayIds).isEmpty()
+        assertThat(tokyo.stayIds).containsExactly(hotel.id, ryokan.id)
+    }
+
+    @Test fun `a trip of only stays has a phase and dates`() {
+        val only = stay("Cabin", "2026-12-24", "2026-12-27", mnl)
+        val before = TripSummaries.of(emptyList(), airports::get, Instant.parse("2026-12-01T00:00:00Z"), listOf(only))
+        assertThat(before.phase).isEqualTo(TripPhase.UPCOMING)
+        assertThat(before.days).isEqualTo(4)
+        assertThat(TripSummaries.of(emptyList(), airports::get, Instant.parse("2026-12-25T00:00:00Z"), listOf(only)).phase).isEqualTo(TripPhase.IN_PROGRESS)
+        assertThat(TripSummaries.of(emptyList(), airports::get, Instant.parse("2026-12-28T00:00:00Z"), listOf(only)).phase).isEqualTo(TripPhase.COMPLETED)
+        assertThat(TripSummaries.of(emptyList(), airports::get).phase).isEqualTo(TripPhase.PLANNING)
+    }
+
+    @Test fun `trip is still in progress while the last stay runs past the last flight`() {
+        val after = stay("Beach", "2026-12-17", "2026-12-20", mnl)
+        val s = TripSummaries.of(listOf(ceb, out, back), airports::get, Instant.parse("2026-12-18T00:00:00Z"), listOf(after))
+        assertThat(s.phase).isEqualTo(TripPhase.IN_PROGRESS)
+    }
+
+    @Test fun `timeline interleaves legs, ground time and stays`() {
+        val hotel = stay("Gracery", "2026-12-10", "2026-12-17", inTime = LocalTime.of(14, 0)) // before the 16:40 landing
+        val legs = listOf(ceb, out, back)
+        val s = TripSummaries.of(legs, airports::get, Instant.parse("2026-12-01T00:00:00Z"), listOf(hotel))
+        val entries = TripTimeline.build(legs, s, listOf(hotel))
+        val shape = entries.map {
+            when (it) {
+                is TimelineEntry.Leg -> it.flight.origin.code + it.flight.destination.code
+                is TimelineEntry.Ground -> "ground-" + it.gap.kind
+                is TimelineEntry.Lodging -> "stay-" + it.stay.name
+            }
+        }
+        // The NRT→HND change of airport stays visible; the stay comes after the flight that lands that day.
+        assertThat(shape).containsExactly("CEBMNL", "ground-CONNECTION", "MNLNRT", "ground-OVERLAND", "stay-Gracery", "HNDMNL").inOrder()
+        val sameAirport = leg("NRT", "MNL", "2026-12-17T01:00:00Z", "2026-12-17T05:30:00Z")
+        val s2 = TripSummaries.of(listOf(out, sameAirport), airports::get, stays = listOf(hotel))
+        assertThat(TripTimeline.build(listOf(out, sameAirport), s2, listOf(hotel)).none { it is TimelineEntry.Ground }).isTrue()
     }
 }

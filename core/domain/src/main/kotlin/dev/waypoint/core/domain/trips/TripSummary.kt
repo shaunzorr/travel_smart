@@ -4,12 +4,14 @@ import dev.waypoint.core.domain.stats.StatsCalculator
 import dev.waypoint.core.model.Airport
 import dev.waypoint.core.model.AirportPoint
 import dev.waypoint.core.model.Flight
+import dev.waypoint.core.model.Stay
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-enum class TripPhase { UPCOMING, IN_PROGRESS, COMPLETED, EMPTY }
+/** [PLANNING]: nothing dated yet. [EMPTY]: only cancelled legs. */
+enum class TripPhase { PLANNING, UPCOMING, IN_PROGRESS, COMPLETED, EMPTY }
 
 /** What happens on the ground between two consecutive legs. */
 enum class GapKind {
@@ -31,7 +33,12 @@ data class TripGap(
     val duration: Duration?,
     /** Local nights between landing and the next departure (0 for same-day). */
     val nights: Int?,
-)
+    /** Stays that overlap this time on the ground (empty for a connection). */
+    val stayIds: List<Long> = emptyList(),
+) {
+    /** A stay accounts for this gap, so "7 nights in Tokyo" would only repeat it. */
+    val coveredByStay: Boolean get() = stayIds.isNotEmpty() && kind == GapKind.STAY
+}
 
 data class TripSummary(
     val legs: Int,
@@ -50,6 +57,8 @@ data class TripSummary(
     /** The next leg yet to depart, if the trip isn't over. */
     val nextLegId: Long?,
     val gaps: List<TripGap>,
+    val stays: Int = 0,
+    val stayNights: Int = 0,
 ) {
     val route: String get() = airportCodes.joinToString(" → ")
 }
@@ -61,11 +70,13 @@ data class TripSummary(
 object TripSummaries {
     val CONNECTION_MAX: Duration = Duration.ofHours(24)
 
-    fun of(legs: List<Flight>, airports: (String) -> Airport?, now: Instant = Instant.now()): TripSummary {
+    fun of(legs: List<Flight>, airports: (String) -> Airport?, now: Instant = Instant.now(), stays: List<Stay> = emptyList()): TripSummary {
         val ordered = legs.sortedWith(compareBy({ it.live.departure.best ?: it.localDepartureDate.atStartOfDay(it.origin.timeZone).toInstant() }, { it.id }))
         val flown = ordered.filter { !it.live.isCancelled }
-        if (flown.isEmpty()) {
-            return TripSummary(legs.size, legs.size, 0.0, Duration.ZERO, false, null, null, null, emptyList(), emptySet(), TripPhase.EMPTY, null, emptyList())
+        val sortedStays = stays.sortedBy { it.checkInAt }
+        if (flown.isEmpty() && sortedStays.isEmpty()) {
+            val phase = if (legs.isEmpty()) TripPhase.PLANNING else TripPhase.EMPTY
+            return TripSummary(legs.size, legs.size, 0.0, Duration.ZERO, false, null, null, null, emptyList(), emptySet(), phase, null, emptyList())
         }
 
         var km = 0.0
@@ -78,9 +89,11 @@ object TripSummaries {
             estimated = estimated || est
         }
 
-        val start = flown.first().localDepartureDate
-        val last = flown.last()
-        val end = last.live.arrival.best?.atZone(last.destination.timeZone)?.toLocalDate() ?: last.localDepartureDate
+        val last = flown.lastOrNull()
+        val flightStart = flown.firstOrNull()?.localDepartureDate
+        val flightEnd = last?.let { it.live.arrival.best?.atZone(it.destination.timeZone)?.toLocalDate() ?: it.localDepartureDate }
+        val start = listOfNotNull(flightStart, sortedStays.firstOrNull()?.checkIn).min()
+        val end = listOfNotNull(flightEnd, sortedStays.maxOfOrNull { it.checkOut }).max()
 
         return TripSummary(
             legs = ordered.size,
@@ -93,9 +106,11 @@ object TripSummaries {
             days = (ChronoUnit.DAYS.between(start, end) + 1).toInt().coerceAtLeast(1),
             airportCodes = route(flown),
             countryCodes = flown.flatMap { listOf(it.origin.code, it.destination.code) }.mapNotNull { airports(it)?.countryCode }.toSet(),
-            phase = phase(flown, now),
+            phase = phase(flown, sortedStays, now),
             nextLegId = flown.firstOrNull { !departed(it, now) }?.id,
-            gaps = flown.zipWithNext { a, b -> gap(a, b) },
+            gaps = flown.zipWithNext { a, b -> gap(a, b, sortedStays) },
+            stays = sortedStays.size,
+            stayNights = sortedStays.sumOf { it.nights },
         )
     }
 
@@ -112,18 +127,19 @@ object TripSummaries {
     private fun departed(f: Flight, now: Instant): Boolean =
         f.isCompleted || f.live.hasDeparted || f.manualTakeoffAt != null || (f.live.departure.best?.isBefore(now) ?: f.isHistorical)
 
-    private fun phase(flown: List<Flight>, now: Instant): TripPhase {
-        val first = flown.first()
-        val last = flown.last()
-        val lastDone = last.isCompleted || last.live.hasLanded || (last.live.arrival.best?.isBefore(now) ?: last.isHistorical)
+    private fun phase(flown: List<Flight>, stays: List<Stay>, now: Instant): TripPhase {
+        val last = flown.lastOrNull()
+        val flightsDone = last == null || last.isCompleted || last.live.hasLanded || (last.live.arrival.best?.isBefore(now) ?: last.isHistorical)
+        val staysDone = stays.all { it.checkOutAt.isBefore(now) }
+        val started = flown.any { departed(it, now) } || stays.any { !it.checkInAt.isAfter(now) }
         return when {
-            lastDone -> TripPhase.COMPLETED
-            departed(first, now) -> TripPhase.IN_PROGRESS
+            flightsDone && staysDone -> TripPhase.COMPLETED
+            started -> TripPhase.IN_PROGRESS
             else -> TripPhase.UPCOMING
         }
     }
 
-    private fun gap(a: Flight, b: Flight): TripGap {
+    private fun gap(a: Flight, b: Flight, stays: List<Stay>): TripGap {
         val landed = a.live.arrival.best
         val leaves = b.live.departure.best
         val duration = if (landed != null && leaves != null) Duration.between(landed, leaves) else null
@@ -139,7 +155,11 @@ object TripSummaries {
         } else {
             ChronoUnit.DAYS.between(a.localDepartureDate, b.localDepartureDate).toInt().coerceAtLeast(0)
         }
-        return TripGap(a.id, kind, a.destination, b.origin, duration, nights)
+        // Local dates on the ground; a stay counts if any of its nights fall inside them.
+        val from = landed?.atZone(a.destination.timeZone)?.toLocalDate() ?: a.localDepartureDate
+        val to = leaves?.atZone(b.origin.timeZone)?.toLocalDate() ?: b.localDepartureDate
+        val overlapping = if (kind == GapKind.CONNECTION) emptyList() else stays.filter { it.checkIn < to && it.checkOut > from }.map { it.id }
+        return TripGap(a.id, kind, a.destination, b.origin, duration, nights, overlapping)
     }
 
     private fun sameAirport(x: AirportPoint, y: AirportPoint): Boolean =

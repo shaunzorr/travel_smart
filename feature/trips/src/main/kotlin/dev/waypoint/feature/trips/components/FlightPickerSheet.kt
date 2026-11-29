@@ -47,6 +47,8 @@ internal fun FlightPickerSheet(
     choices: List<FlightChoice>,
     askName: Boolean,
     confirmLabel: String,
+    /** New trips can start with no flights (e.g. only stays so far). */
+    allowEmpty: Boolean = false,
     onDismiss: () -> Unit,
     onConfirm: (name: String, flightIds: List<Long>) -> Unit,
 ) {
@@ -71,7 +73,7 @@ internal fun FlightPickerSheet(
             }
             if (choices.isEmpty()) {
                 Text(
-                    "No other flights to add. Add a flight first, then group it here.",
+                    if (allowEmpty) "No flights yet. Name the trip and add stays or flights later." else "No other flights to add. Add a flight first, then group it here.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = WaypointTheme.colors.textSecondary,
                     modifier = Modifier.padding(vertical = Spacing.lg),
@@ -91,7 +93,7 @@ internal fun FlightPickerSheet(
             }
             Button(
                 onClick = { onConfirm(name, selected) },
-                enabled = selected.isNotEmpty() && (!askName || name.isNotBlank()),
+                enabled = (selected.isNotEmpty() || allowEmpty) && (!askName || name.isNotBlank()),
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.md),
             ) { Text(if (selected.isEmpty()) confirmLabel else "$confirmLabel (${selected.size})") }
         }

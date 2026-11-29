@@ -20,6 +20,9 @@ import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightIdent
 import dev.waypoint.core.model.FlightLiveData
 import dev.waypoint.core.model.FlightStatus
+import dev.waypoint.core.model.Stay
+import dev.waypoint.core.model.StayKind
+import java.time.LocalTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -61,6 +64,13 @@ class BackupRepositoryTest {
         source.bookingDao().upsert(Booking(id, bookingReference = "ABC123", seat = "23A", driveMinutes = 40).toEntity())
         // A number-less history entry survives too.
         source.flightDao().insert(flight.copy(ident = null, tripId = null, localDepartureDate = LocalDate.of(2019, 5, 1)).toEntity())
+        source.stayDao().insert(
+            Stay(
+                tripId = tripId, kind = StayKind.RENTAL, name = "Makati loft", address = "Salcedo Village",
+                checkIn = LocalDate.of(2026, 3, 10), checkOut = LocalDate.of(2026, 3, 14), checkInTime = LocalTime.of(16, 0),
+                timeZone = ZoneId.of("Asia/Manila"), confirmation = "HMX9", createdAt = dep,
+            ).toEntity(),
+        )
 
         val bytes = repo(source).export("correct horse".toCharArray())
         val doc = (BackupCodec.decode(bytes, "correct horse".toCharArray()) as BackupCodec.DecodeResult.Ok).document
@@ -76,11 +86,19 @@ class BackupRepositoryTest {
         val booking = target.bookingDao().get(pr.id)!!.toModel()
         assertThat(booking.bookingReference).isEqualTo("ABC123")
         assertThat(booking.driveMinutes).isEqualTo(40)
+        val stay = target.stayDao().getAll().single().toModel()
+        assertThat(first.stays).isEqualTo(1)
+        assertThat(stay.tripId).isEqualTo(pr.tripId)
+        assertThat(stay.kind).isEqualTo(StayKind.RENTAL)
+        assertThat(stay.checkInTime).isEqualTo(LocalTime.of(16, 0))
+        assertThat(stay.nights).isEqualTo(4)
 
         val second = repo(target).restore(doc)
         assertThat(second.added).isEqualTo(0)
         assertThat(second.skippedDuplicates).isEqualTo(2)
         assertThat(target.flightDao().getAll()).hasSize(2)
         assertThat(target.tripDao().getAll()).hasSize(1)
+        assertThat(second.stays).isEqualTo(0)
+        assertThat(target.stayDao().getAll()).hasSize(1)
     }
 }

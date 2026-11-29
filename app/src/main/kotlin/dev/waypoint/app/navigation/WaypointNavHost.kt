@@ -23,6 +23,7 @@ import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
+import dev.waypoint.feature.trips.StayEditDestination
 import dev.waypoint.feature.trips.TripDetailDestination
 import dev.waypoint.feature.trips.TripsDestination
 import dev.waypoint.feature.trips.tripsScreens
@@ -91,6 +92,7 @@ fun WaypointNavHost(pendingFlight: MutableStateFlow<Long?>) {
             onBack = { nav.popBackStack() },
             onOpenTrip = { nav.navigate(TripDetailDestination(it)) },
             onOpenFlight = { nav.navigate(FlightDetailDestination(it)) },
+            onEditStay = { trip, stay -> nav.navigate(StayEditDestination(trip, stay)) },
         )
         settingsScreen(onBack = { nav.popBackStack() })
     }

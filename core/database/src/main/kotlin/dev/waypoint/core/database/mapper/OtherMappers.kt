@@ -70,3 +70,15 @@ fun AirportEntity.toModel() = Airport(
 )
 
 fun AircraftTypeEntity.toModel() = AircraftType(icaoCode, name, manufacturer, layout, isWidebody)
+
+fun dev.waypoint.core.database.user.entity.StayEntity.toModel() = dev.waypoint.core.model.Stay(
+    id = id, tripId = tripId, kind = kind, name = name, address = address,
+    checkIn = checkIn, checkOut = checkOut, checkInTime = checkInTime, checkOutTime = checkOutTime,
+    timeZone = timeZone, confirmation = confirmation, phone = phone, link = link, notes = notes, createdAt = createdAt,
+)
+
+fun dev.waypoint.core.model.Stay.toEntity() = dev.waypoint.core.database.user.entity.StayEntity(
+    id = id, tripId = tripId, kind = kind, name = name, address = address,
+    checkIn = checkIn, checkOut = checkOut, checkInTime = checkInTime, checkOutTime = checkOutTime,
+    timeZone = timeZone, confirmation = confirmation, phone = phone, link = link, notes = notes, createdAt = createdAt,
+)

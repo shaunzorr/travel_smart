@@ -14,6 +14,9 @@ internal class Converters {
     @TypeConverter fun dateToString(d: LocalDate?): String? = d?.toString()
     @TypeConverter fun stringToDate(s: String?): LocalDate? = s?.let(LocalDate::parse)
 
+    @TypeConverter fun timeToString(t: java.time.LocalTime?): String? = t?.toString()
+    @TypeConverter fun stringToTime(s: String?): java.time.LocalTime? = s?.let(java.time.LocalTime::parse)
+
     @TypeConverter fun zoneToString(z: ZoneId?): String? = z?.id
     @TypeConverter fun stringToZone(s: String?): ZoneId? = s?.let(ZoneResolver::resolveOrUtc)
 }

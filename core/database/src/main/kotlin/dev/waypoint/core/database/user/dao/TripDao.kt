@@ -19,9 +19,12 @@ interface TripDao {
     @Query("UPDATE trips SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
 
-    /** Trips nobody references any more (last flight removed or reassigned). */
-    @Query("DELETE FROM trips WHERE id NOT IN (SELECT DISTINCT trip_id FROM flights WHERE trip_id IS NOT NULL)")
-    suspend fun deleteEmpty()
+    /** Deletes [id] if it no longer has flights or stays (its last flight was removed or moved). */
+    @Query(
+        "DELETE FROM trips WHERE id = :id AND id NOT IN (SELECT trip_id FROM flights WHERE trip_id IS NOT NULL) " +
+            "AND id NOT IN (SELECT trip_id FROM stays)",
+    )
+    suspend fun deleteIfEmpty(id: Long)
 
     @Query("DELETE FROM trips WHERE id = :id")
     suspend fun delete(id: Long)

@@ -36,5 +36,6 @@ internal object DatabaseModule {
     @Provides fun tripDao(db: WaypointDatabase) = db.tripDao()
     @Provides fun apiCallLogDao(db: WaypointDatabase) = db.apiCallLogDao()
     @Provides fun profileDao(db: WaypointDatabase) = db.profileDao()
+    @Provides fun stayDao(db: WaypointDatabase) = db.stayDao()
     @Provides fun referenceDao(db: ReferenceDatabase): ReferenceDao = db.referenceDao()
 }

@@ -67,9 +67,31 @@ class MigrationTest {
         db.close()
     }
 
-    @Test fun `v1 straight to v4`() {
+    @Test fun `v1 straight to v5`() {
         helper.createDatabase(DB13, 1).close()
-        helper.runMigrationsAndValidate(DB13, 4, true).close()
+        helper.runMigrationsAndValidate(DB13, 5, true).close()
+    }
+
+    @Test fun `v4 to v5 keeps trips and flights, adds stays that cascade with their trip`() {
+        helper.createDatabase(DB45, 4).apply {
+            execSQL("INSERT INTO trips (id, name) VALUES (7, 'Tokyo')")
+            execSQL(
+                """INSERT INTO flights (id, trip_id, airline_iata, flight_number, codeshares, local_departure_date, origin_iata,
+                   origin_time_zone, dest_iata, dest_time_zone, live_status, is_manual_entry, is_historical, created_at)
+                   VALUES (1, 7, 'PR', '428', '', '2026-12-10', 'MNL', 'Asia/Manila', 'NRT', 'Asia/Tokyo', 'SCHEDULED', 0, 0, 0)""",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB45, 5, true)
+        db.query("SELECT trip_id FROM flights WHERE id = 1").use { c -> assertThat(c.moveToFirst()).isTrue(); assertThat(c.getLong(0)).isEqualTo(7) }
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL(
+            """INSERT INTO stays (trip_id, kind, name, check_in, check_out, time_zone, created_at)
+               VALUES (7, 'HOTEL', 'Hotel Gracery', '2026-12-10', '2026-12-17', 'Asia/Tokyo', 0)""",
+        )
+        db.execSQL("DELETE FROM trips WHERE id = 7")
+        db.query("SELECT COUNT(*) FROM stays").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        db.close()
     }
 
     @Test fun `v3 to v4 keeps flights, manual takeoff empty`() {
@@ -94,5 +116,6 @@ class MigrationTest {
         const val DB3 = "migration-test-3.db"
         const val DB13 = "migration-test-13.db"
         const val DB34 = "migration-test-34.db"
+        const val DB45 = "migration-test-45.db"
     }
 }

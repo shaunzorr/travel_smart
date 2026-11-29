@@ -15,9 +15,18 @@ data class BackupDocument(
     val trips: List<BTrip> = emptyList(),
     val flights: List<BFlight> = emptyList(),
     val profile: BProfile? = null,
+    /** Added in format 2; absent (empty) in older files. */
+    val stays: List<BStay> = emptyList(),
 ) {
-    companion object { const val CURRENT_VERSION = 1 }
+    companion object { const val CURRENT_VERSION = 2 }
 }
+
+@Serializable
+data class BStay(
+    val tripId: Long, val kind: String, val name: String, val address: String?,
+    val checkIn: String, val checkOut: String, val checkInTime: String?, val checkOutTime: String?, val timeZone: String,
+    val confirmation: String?, val phone: String?, val link: String?, val notes: String?, val createdAt: Long,
+)
 
 @Serializable data class BTrip(val id: Long, val name: String)
 

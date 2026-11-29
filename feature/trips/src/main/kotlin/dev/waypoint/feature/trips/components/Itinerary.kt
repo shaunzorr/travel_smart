@@ -131,7 +131,9 @@ internal fun GapRow(gap: TripGap) {
         GapKind.STAY -> Triple(Icons.Rounded.Hotel, stay(gap), c.textSecondary)
         GapKind.OVERLAND -> Triple(
             Icons.Rounded.Commute,
-            "${gap.arrivedAt.code} → ${gap.departsFrom.code} on the ground · " + stay(gap).replaceFirstChar { it.lowercase() },
+            "${gap.arrivedAt.code} → ${gap.departsFrom.code} on the ground" +
+                // With a booked stay the nights show on the stay itself.
+                if (gap.stayIds.isEmpty()) " · " + stay(gap).replaceFirstChar { it.lowercase() } else "",
             c.textSecondary,
         )
     }

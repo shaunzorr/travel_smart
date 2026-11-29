@@ -55,7 +55,7 @@ class TripsViewModel @Inject constructor(
     val created = _created.receiveAsFlow()
 
     fun create(name: String, flightIds: List<Long>) = viewModelScope.launch {
-        if (flightIds.isEmpty()) return@launch
+        if (name.isBlank() && flightIds.isEmpty()) return@launch
         _created.send(trips.create(name, flightIds))
     }
 }

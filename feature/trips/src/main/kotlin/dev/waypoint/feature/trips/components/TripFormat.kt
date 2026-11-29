@@ -33,6 +33,7 @@ internal object TripFormat {
         TripPhase.IN_PROGRESS -> "Happening now"
         TripPhase.COMPLETED -> "Done"
         TripPhase.EMPTY -> "All legs cancelled"
+        TripPhase.PLANNING -> "Planning"
         TripPhase.UPCOMING -> when (val d = s.start?.let { ChronoUnit.DAYS.between(today, it) }) {
             null -> "Upcoming"
             0L -> "Today"
@@ -48,10 +49,13 @@ internal object TripFormat {
 
     /** "3 flights · 6,550 km · 10h in the air". */
     fun statsLine(s: TripSummary, miles: Boolean): String = listOfNotNull(
-        flights(s.legs - s.cancelledLegs),
+        (s.legs - s.cancelledLegs).takeIf { it > 0 || s.stays == 0 }?.let(::flights),
+        s.stayNights.takeIf { it > 0 }?.let(::nights),
         s.distanceKm.takeIf { it > 0 }?.let { distance(it, miles) },
         s.airborne.takeIf { !it.isZero }?.let { Countdown.formatDuration(it) + " in the air" },
     ).joinToString(" · ")
+
+    fun nights(n: Int): String = if (n == 1) "1 night" else "$n nights"
 
     private fun number(d: Double) = String.format(Locale.US, "%,.0f", d)
 }

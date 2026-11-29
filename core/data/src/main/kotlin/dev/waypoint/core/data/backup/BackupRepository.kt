@@ -22,15 +22,18 @@ import dev.waypoint.core.model.Profile
 import dev.waypoint.core.model.ProviderRefs
 import dev.waypoint.core.model.SeatType
 import dev.waypoint.core.model.SeatTypeSource
+import dev.waypoint.core.model.Stay
+import dev.waypoint.core.model.StayKind
 import dev.waypoint.core.model.TrackingBaseline
 import androidx.room.withTransaction
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 
-data class ImportSummary(val added: Int, val skippedDuplicates: Int, val trips: Int)
+data class ImportSummary(val added: Int, val skippedDuplicates: Int, val trips: Int, val stays: Int = 0)
 
 /** Builds and restores [BackupDocument]s. Restore merges: existing flights are never overwritten. */
 @Singleton
@@ -52,12 +55,14 @@ class BackupRepository @Inject constructor(
                 f.toBackup(db.bookingDao().get(f.id)?.toModel(), db.eventDao().forFlight(f.id))
             },
             profile = db.profileDao().get()?.toModel()?.let { BProfile(it.homeAirportCode, it.homeTimeZone?.id, it.passportExpiry?.toString()) },
+            stays = db.stayDao().getAll().map { it.toModel().toBackup() },
         )
     }
 
     suspend fun restore(doc: BackupDocument): ImportSummary {
         var added = 0
         var skipped = 0
+        var staysAdded = 0
         db.withTransaction {
             val existing = db.flightDao().getAll().map { dedupeKey(it.toModel()) }.toMutableSet()
             val existingTrips = db.tripDao().getAll().associateBy { it.name }
@@ -79,6 +84,13 @@ class BackupRepository @Inject constructor(
                 }
                 added++
             }
+            val existingStays = db.stayDao().getAll().map { listOf(it.tripId, it.name, it.checkIn, it.checkOut).joinToString("|") }.toMutableSet()
+            for (b in doc.stays) {
+                val stay = b.toModel(tripIds[b.tripId] ?: continue) ?: continue
+                if (!existingStays.add(listOf(stay.tripId, stay.name, stay.checkIn, stay.checkOut).joinToString("|"))) continue
+                db.stayDao().insert(stay.toEntity())
+                staysAdded++
+            }
             if (db.profileDao().get() == null) {
                 doc.profile?.let { p ->
                     db.profileDao().upsert(Profile(p.homeAirportCode, ZoneResolver.resolve(p.homeTimeZone), p.passportExpiry?.let(LocalDate::parse)).toEntity())
@@ -86,7 +98,7 @@ class BackupRepository @Inject constructor(
             }
         }
         tracking.get().reschedule()
-        return ImportSummary(added, skipped, doc.trips.size)
+        return ImportSummary(added, skipped, doc.trips.size, staysAdded)
     }
 
     private fun dedupeKey(f: Flight) = listOf(f.ident?.display, f.localDepartureDate, f.origin.code, f.destination.code).joinToString("|")
@@ -112,6 +124,24 @@ class BackupRepository @Inject constructor(
         },
         events = events.map { BEvent(it.type.name, it.occurredAt.toEpochMilli(), it.oldValue, it.newValue, it.message) },
     )
+
+    private fun Stay.toBackup() = BStay(
+        tripId, kind.name, name, address, checkIn.toString(), checkOut.toString(), checkInTime?.toString(), checkOutTime?.toString(),
+        timeZone.id, confirmation, phone, link, notes, createdAt.toEpochMilli(),
+    )
+
+    private fun BStay.toModel(tripId: Long): Stay? = runCatching {
+        Stay(
+            tripId = tripId,
+            kind = StayKind.entries.firstOrNull { it.name == kind } ?: StayKind.OTHER,
+            name = name, address = address,
+            checkIn = LocalDate.parse(checkIn), checkOut = LocalDate.parse(checkOut),
+            checkInTime = checkInTime?.let(LocalTime::parse), checkOutTime = checkOutTime?.let(LocalTime::parse),
+            timeZone = ZoneResolver.resolveOrUtc(timeZone),
+            confirmation = confirmation, phone = phone, link = link, notes = notes,
+            createdAt = Instant.ofEpochMilli(createdAt),
+        )
+    }.getOrNull()
 
     private fun AirportPoint.toBackup() = BAirport(iata, icao, name, city, timeZone.id)
 
