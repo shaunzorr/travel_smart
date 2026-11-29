@@ -20,8 +20,16 @@ object PollingTable {
         Row(PollPhase.LIVE, startsAt = Duration.ofHours(4), interval = Duration.ofMinutes(10)), // 4h → departure
     )
 
-    /** Live tracking continues this long past the expected departure if no actual departure is reported. */
+    /** Normal 10-minute live polling continues this long past the expected departure. */
     val LIVE_GRACE_AFTER_DEPARTURE: Duration = Duration.ofMinutes(30)
+
+    /**
+     * If the provider still says "not departed" after the grace period, keep polling (slower) for
+     * up to this long: airlines often don't update the estimate for a flight held at the gate,
+     * and giving up early made the in-flight estimate start while the plane was still parked.
+     */
+    val MAX_GROUND_WAIT: Duration = Duration.ofHours(3)
+    val GROUND_WAIT_INTERVAL: Duration = Duration.ofMinutes(15)
 
     /** Inbound aircraft is polled alongside the flight from this point. */
     val INBOUND_TRACKING_STARTS: Duration = Duration.ofHours(24)

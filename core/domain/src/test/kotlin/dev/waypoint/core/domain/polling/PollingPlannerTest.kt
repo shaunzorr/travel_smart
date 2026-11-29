@@ -123,9 +123,17 @@ class PollingPlannerTest {
         assertThat(d.mode).isEqualTo(PollMode.LIVE)
     }
 
-    @Test fun `live ends 30 min after expected departure without actual departure`() {
-        val now = dep + m(31)
-        val d = decide(state(lastPolled = now - m(10)), now)
+    @Test fun `held at the gate past the grace period keeps polling every 15 min`() {
+        val now = dep + m(40)
+        val d = decide(state(lastPolled = now), now)
+        assertThat(d.mode).isEqualTo(PollMode.LIVE)
+        assertThat(d.at).isEqualTo(now + m(15))
+        assertThat(d.interval).isEqualTo(m(15))
+    }
+
+    @Test fun `gives up waiting 3h after expected departure without actual departure`() {
+        val now = dep + h(3) + m(1)
+        val d = decide(state(lastPolled = now - m(15)), now)
         assertThat(d.mode).isEqualTo(PollMode.CATCH_UP)
         assertThat(d.at).isEqualTo(arr)
     }

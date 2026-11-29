@@ -11,5 +11,6 @@ dependencies {
     api(project(":core:common"))
     api(project(":core:domain"))
     implementation(libs.coil.compose)
+    implementation(libs.androidx.core.ktx)
     implementation(libs.coil.network)
 }

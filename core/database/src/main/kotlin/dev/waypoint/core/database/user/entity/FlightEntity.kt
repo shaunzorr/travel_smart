@@ -40,5 +40,7 @@ data class FlightEntity(
     @ColumnInfo(name = "is_manual_entry") val isManualEntry: Boolean,
     /** Past flight logged for stats: never polled. Added in v2. */
     @ColumnInfo(name = "is_historical", defaultValue = "0") val isHistorical: Boolean = false,
+    /** v4: "I've taken off" tap (or GPS-detected takeoff) when provider data lags. */
+    @ColumnInfo(name = "manual_takeoff_at") val manualTakeoffAt: java.time.Instant? = null,
     @ColumnInfo(name = "created_at") val createdAt: Instant,
 )

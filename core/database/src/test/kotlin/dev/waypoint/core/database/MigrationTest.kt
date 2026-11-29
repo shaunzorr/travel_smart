@@ -67,13 +67,32 @@ class MigrationTest {
         db.close()
     }
 
-    @Test fun `v1 straight to v3`() {
+    @Test fun `v1 straight to v4`() {
         helper.createDatabase(DB13, 1).close()
-        helper.runMigrationsAndValidate(DB13, 3, true).close()
+        helper.runMigrationsAndValidate(DB13, 4, true).close()
+    }
+
+    @Test fun `v3 to v4 keeps flights, manual takeoff empty`() {
+        helper.createDatabase(DB34, 3).apply {
+            execSQL(
+                """INSERT INTO flights (id, airline_iata, flight_number, codeshares, local_departure_date, origin_iata,
+                   origin_time_zone, dest_iata, dest_time_zone, live_status, is_manual_entry, is_historical, created_at)
+                   VALUES (1, 'PR', '224', '', '2026-11-28', 'PER', 'Australia/Perth', 'MNL', 'Asia/Manila', 'DELAYED', 0, 0, 0)""",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB34, 4, true)
+        db.query("SELECT flight_number, manual_takeoff_at FROM flights WHERE id = 1").use { c ->
+            assertThat(c.moveToFirst()).isTrue()
+            assertThat(c.getString(0)).isEqualTo("224")
+            assertThat(c.isNull(1)).isTrue()
+        }
+        db.close()
     }
 
     private companion object { const val DB = "migration-test.db"
         const val DB3 = "migration-test-3.db"
         const val DB13 = "migration-test-13.db"
+        const val DB34 = "migration-test-34.db"
     }
 }

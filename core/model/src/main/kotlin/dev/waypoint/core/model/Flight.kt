@@ -24,6 +24,8 @@ data class Flight(
     val isManualEntry: Boolean = false,
     /** Logged after the fact for stats; never polled. */
     val isHistorical: Boolean = false,
+    /** User tapped "I've taken off" or GPS detected it; used when provider data lags. */
+    val manualTakeoffAt: Instant? = null,
     val createdAt: Instant,
 ) {
     /** "QF71", or "PER–MNL" when no flight number was recorded. */

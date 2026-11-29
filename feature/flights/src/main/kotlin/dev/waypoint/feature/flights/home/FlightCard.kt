@@ -168,10 +168,13 @@ private fun Countdown(item: FlightWithBooking, modifier: Modifier) {
     val now = rememberNow()
     val dep = live.departure.best
     val arr = live.arrival.best
+    val departed = live.hasDeparted || item.flight.manualTakeoffAt != null
+    val landing = dev.waypoint.core.domain.position.PositionEstimator.times(live, item.flight.manualTakeoffAt)?.second
+        ?.plus(dev.waypoint.core.domain.position.PositionEstimator.TAXI_IN) ?: arr
     val text = when {
         live.isCancelled -> null
         live.hasLanded -> "Landed"
-        live.hasDeparted && arr != null -> "Lands in " + Countdown.format(Duration.between(now, arr))
+        departed && landing != null -> "Lands in " + Countdown.format(Duration.between(now, landing))
         dep != null && dep.isAfter(now) -> "Departs in " + Countdown.format(Duration.between(now, dep))
         dep != null -> "Departing"
         else -> null

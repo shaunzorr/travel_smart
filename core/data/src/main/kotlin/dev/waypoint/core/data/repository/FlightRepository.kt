@@ -192,6 +192,12 @@ class FlightRepository @Inject constructor(
         return booking.copy(seatType = SeatTypeInference.infer(seat, layout), seatTypeSource = SeatTypeSource.INFERRED)
     }
 
+    /** "I've taken off" (or GPS takeoff). null clears it. Re-plans tracking (catch-up timing). */
+    suspend fun setManualTakeoff(flightId: Long, at: java.time.Instant?) {
+        flightDao.setManualTakeoff(flightId, at?.toEpochMilli())
+        tracking.get().reschedule()
+    }
+
     suspend fun markNotified(eventIds: List<Long>) {
         if (eventIds.isNotEmpty()) eventDao.markNotified(eventIds)
     }

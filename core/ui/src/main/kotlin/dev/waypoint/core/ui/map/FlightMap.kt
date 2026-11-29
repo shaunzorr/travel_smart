@@ -52,6 +52,13 @@ import dev.waypoint.core.designsystem.theme.WaypointTheme
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.launch
 
 @Immutable
 data class MapRoute(val from: LatLon, val to: LatLon, val highlighted: Boolean = true)
@@ -64,6 +71,7 @@ data class MapPlane(val position: LatLon, val bearing: Double, val progress: Dou
 @Immutable
 data class MapLabel(val text: String, val position: LatLon, val priority: Int = 0, val emphasis: Boolean = false)
 
+@OptIn(FlowPreview::class)
 /**
  * Offline satellite map: NASA Blue Marble imagery (bundled), great-circle routes, place names.
  * Auto-fits [points]; pinch to zoom, drag to pan. Equirectangular projection throughout, which
@@ -111,6 +119,32 @@ fun FlightMap(
             }
         }
 
+        // Sharper NASA tiles for whatever is on screen (cached on disk; downloaded when online).
+        val tiles = remember { mutableStateMapOf<TileKey, ImageBitmap>() }
+        LaunchedEffect(view) {
+            snapshotFlow { Triple(zoom, pan, size) }
+                .debounce(250)
+                .collectLatest { (z, p, sz) ->
+                    val degPerPx = 1.0 / (view.scale * z)
+                    var level = GibsTiles.levelFor(degPerPx)
+                    if (level <= GibsTiles.BASE_LEVEL) return@collectLatest
+                    // Visible box: invert the zoom/pan transform at the screen corners.
+                    val cxPx = sz.width / 2.0; val cyPx = sz.height / 2.0
+                    fun lonAt(x: Double) = view.cx + (((x - cxPx - p.x) / z + cxPx) - view.width / 2.0) / view.scale
+                    fun latAt(y: Double) = view.cy - (((y - cyPx - p.y) / z + cyPx) - view.height / 2.0) / view.scale
+                    val w = lonAt(0.0); val e = lonAt(sz.width.toDouble()); val n = latAt(0.0); val s = latAt(sz.height.toDouble())
+                    var keys = GibsTiles.tilesFor(w, s, e, n, level)
+                    while (keys.size > 24 && level > GibsTiles.BASE_LEVEL + 1) { level--; keys = GibsTiles.tilesFor(w, s, e, n, level) }
+                    // Keep memory bounded: drop tiles from other levels once we're at a new one.
+                    tiles.keys.filter { it.level != level && it !in keys }.forEach { tiles.remove(it) }
+                    coroutineScope {
+                        keys.filter { it !in tiles }.forEach { k ->
+                            launch { GibsTiles.load(context, k)?.let { tiles[k] = it } }
+                        }
+                    }
+                }
+        }
+
         Canvas(Modifier.fillMaxSize().transformable(gestures)) {
             val center = Offset(this.size.width / 2, this.size.height / 2)
             fun toScreen(lon: Double, lat: Double): Offset {
@@ -125,6 +159,14 @@ fun FlightMap(
                 val br = toScreen(box[2], box[1])
                 drawImage(bmp, dstOffset = androidx.compose.ui.unit.IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
                     dstSize = IntSize((br.x - tl.x).roundToInt(), (br.y - tl.y).roundToInt()))
+                // Sharper tiles over the base, lowest level first.
+                for ((k, bmp) in tiles.entries.sortedBy { it.key.level }) {
+                    val b = GibsTiles.bounds(k)
+                    val tl = toScreen(b[0], b[1])
+                    val br = toScreen(b[2], b[3])
+                    drawImage(bmp, dstOffset = androidx.compose.ui.unit.IntOffset(tl.x.roundToInt(), tl.y.roundToInt()),
+                        dstSize = IntSize((br.x - tl.x).roundToInt() + 1, (br.y - tl.y).roundToInt() + 1))
+                }
                 drawRect(Color.Black.copy(alpha = 0.12f)) // slight dim so routes and labels pop
             } else {
                 for (ring in land) {

@@ -70,6 +70,7 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val reference: ReferenceRepository,
     private val tripRepo: TripRepository,
     private val weatherRepo: WeatherRepository,
+    @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     settings: SettingsRepository,
     private val tracking: TrackingController,
 ) : ViewModel() {
@@ -80,6 +81,7 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val refreshing = MutableStateFlow(false)
     private val deleted = MutableStateFlow(false)
     private val geo = MutableStateFlow<FlightGeo?>(null)
+    private val prefetched = java.util.concurrent.atomic.AtomicBoolean(false)
     private val weather = MutableStateFlow(EndpointWeather())
     private val _messages = MutableStateFlow<String?>(null)
     val messages: StateFlow<String?> = _messages.asStateFlow()
@@ -141,6 +143,8 @@ class FlightDetailViewModel @AssistedInject constructor(
 
     fun shareText(): String? = state.value.item?.flight?.let { ShareText.build(it, state.value.use24Hour) }
 
+    fun setManualTakeoff(at: java.time.Instant?) = viewModelScope.launch { flights.setManualTakeoff(flightId, at) }
+
     fun assignTrip(tripId: Long?) = viewModelScope.launch { tripRepo.assign(flightId, tripId) }
     fun createTrip(name: String) = viewModelScope.launch { tripRepo.createAndAssign(name, flightId) }
 
@@ -171,6 +175,10 @@ class FlightDetailViewModel @AssistedInject constructor(
                             LatLon(d.latitude, d.longitude),
                             dev.waypoint.core.ui.map.MapLabels.build(listOf(o, d), cities),
                         )
+                        // Sharp map tiles along the route, cached for the flight (offline in the air).
+                        if (!f.isHistorical && !f.live.hasLanded && prefetched.compareAndSet(false, true)) {
+                            launch { dev.waypoint.core.ui.map.GibsTiles.prefetchRoute(appContext, LatLon(o.latitude, o.longitude), LatLon(d.latitude, d.longitude)) }
+                        }
                     }
                     if (!f.isHistorical && !f.live.hasLanded) {
                         weather.value = EndpointWeather(

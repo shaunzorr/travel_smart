@@ -157,7 +157,10 @@ internal fun WidgetContent(context: Context, m: WidgetModel) {
         val status = StatusSummaries.of(live)
         val t = TimeFormats(m.use24Hour)
         val dep = live.departure.best
-        val arr = live.arrival.best
+        // A manual/GPS takeoff counts as departed; landing shifts with a late takeoff.
+        val departed = live.hasDeparted || f.manualTakeoffAt != null
+        val timeline = dev.waypoint.core.domain.position.PositionEstimator.times(live, f.manualTakeoffAt)
+        val arr = timeline?.second?.plus(dev.waypoint.core.domain.position.PositionEstimator.TAXI_IN) ?: live.arrival.best
 
         // Header: badge · flight (· route when short, · airline when wide) · status
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -199,9 +202,10 @@ internal fun WidgetContent(context: Context, m: WidgetModel) {
         }
         Spacer(GlanceModifier.defaultWeight())
 
-        if (live.hasDeparted && dep != null && arr != null) {
-            val total = Duration.between(dep, arr).toMillis().coerceAtLeast(1)
-            val progress = (Duration.between(dep, m.now).toMillis().toFloat() / total).coerceIn(0f, 1f)
+        if (departed && timeline != null) {
+            val (takeoff, landing) = timeline
+            val total = Duration.between(takeoff, landing).toMillis().coerceAtLeast(1)
+            val progress = (Duration.between(takeoff, m.now).toMillis().toFloat() / total).coerceIn(0f, 1f)
             LinearProgressIndicator(progress, GlanceModifier.fillMaxWidth().height(3.dp), color = W.accent, backgroundColor = W.track)
             Spacer(GlanceModifier.height(3.dp))
         }
@@ -209,12 +213,12 @@ internal fun WidgetContent(context: Context, m: WidgetModel) {
         // Bottom: countdown (always) + where/seat
         Row(GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
             Column(GlanceModifier.defaultWeight()) {
-                if (tall) Text(if (live.hasDeparted) "LANDS IN" else "DEPARTS IN", style = TextStyle(color = W.tertiary, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-                val target = if (live.hasDeparted) arr else dep
+                if (tall) Text(if (departed) "LANDS IN" else "DEPARTS IN", style = TextStyle(color = W.tertiary, fontSize = 9.sp, fontWeight = FontWeight.Bold))
+                val target = if (departed) arr else dep
                 if (target != null) WidgetCountdown(context, target, m.now, if (tall) 26f else 21f, prefix = if (tall) null else "in ")
             }
             Column(horizontalAlignment = Alignment.End) {
-                if (live.hasDeparted) {
+                if (departed) {
                     // In the air: landing time (and belt once known) beat gate and seat.
                     Text(live.baggageBelt?.let { "BELT $it" } ?: "LANDS", style = TextStyle(color = W.tertiary, fontSize = 9.sp, fontWeight = FontWeight.Bold))
                     arr?.let { Text(t.clock(it, f.destination.timeZone), style = TextStyle(color = W.primary, fontSize = 13.sp, fontWeight = FontWeight.Medium), maxLines = 1) }

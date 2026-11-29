@@ -62,7 +62,7 @@ data class TrackingState(
                 scheduledDeparture = schedDep,
                 expectedDeparture = expDep,
                 expectedArrival = expArr,
-                departed = live.hasDeparted,
+                departed = live.hasDeparted || flight.manualTakeoffAt != null,
                 landed = live.hasLanded,
                 cancelled = live.isCancelled,
                 baggageBeltKnown = live.baggageBelt != null,
@@ -87,8 +87,9 @@ object PollingPlanner {
     fun decide(state: TrackingState, now: Instant, budget: BudgetLevel): PollDecision {
         if (state.cancelled) return PollDecision.DONE
 
-        val liveEnd = state.expectedDeparture.plus(PollingTable.LIVE_GRACE_AFTER_DEPARTURE)
+        val liveEnd = state.expectedDeparture.plus(PollingTable.MAX_GROUND_WAIT)
         val assumeDeparted = state.departed || now.isAfter(liveEnd)
+        val holding = now.isAfter(state.expectedDeparture.plus(PollingTable.LIVE_GRACE_AFTER_DEPARTURE))
 
         // After landing (reported, or expected arrival time has passed).
         if (state.landed || (assumeDeparted && !now.isBefore(state.expectedArrival))) {
@@ -106,7 +107,8 @@ object PollingPlanner {
 
         val timeToDeparture = Duration.between(now, state.expectedDeparture)
         val row = PollingTable.rowFor(timeToDeparture)
-        val interval = if (budget == BudgetLevel.CONSERVE) row.interval.multipliedBy(PollingTable.CONSERVE_MULTIPLIER) else row.interval
+        val baseInterval = if (holding) PollingTable.GROUND_WAIT_INTERVAL else row.interval
+        val interval = if (budget == BudgetLevel.CONSERVE) baseInterval.multipliedBy(PollingTable.CONSERVE_MULTIPLIER) else baseInterval
 
         val dueByInterval = state.lastPolledAt?.plus(interval) ?: now
         // Don't sleep through the start of the next (denser) phase.
@@ -131,7 +133,7 @@ object PollingPlanner {
             phase = phaseAtPoll,
             mode = if (phaseAtPoll == PollPhase.LIVE) PollMode.LIVE else PollMode.SCHEDULED,
             at = at,
-            interval = if (phaseAtPoll == PollPhase.LIVE) liveInterval(budget) else interval,
+            interval = if (phaseAtPoll == PollPhase.LIVE && !holding) liveInterval(budget) else interval,
             data = data,
             includeInbound = inbound,
         )

@@ -33,13 +33,15 @@ import dev.waypoint.core.database.user.entity.TripEntity
         ApiCallLogEntity::class,
         ProfileEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         // v2: flights.flight_number nullable + flights.is_historical (Room rebuilds the table, data kept).
         AutoMigration(from = 1, to = 2),
         // v3: bookings.leave_buffer_min + bookings.drive_min (nullable, additive).
         AutoMigration(from = 2, to = 3),
+        // v4: flights.manual_takeoff_at (nullable, additive).
+        AutoMigration(from = 3, to = 4),
     ],
 )
 @TypeConverters(Converters::class)

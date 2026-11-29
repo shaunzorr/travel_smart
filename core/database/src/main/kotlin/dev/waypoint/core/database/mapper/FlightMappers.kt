@@ -100,6 +100,7 @@ fun FlightEntity.toModel() = Flight(
     catchUpPolledAt = catchUpPolledAt,
     isManualEntry = isManualEntry,
     isHistorical = isHistorical,
+    manualTakeoffAt = manualTakeoffAt,
     createdAt = createdAt,
 )
 
@@ -124,6 +125,7 @@ fun Flight.toEntity() = FlightEntity(
     catchUpPolledAt = catchUpPolledAt,
     isManualEntry = isManualEntry,
     isHistorical = isHistorical,
+    manualTakeoffAt = manualTakeoffAt,
     createdAt = createdAt,
 )
 
