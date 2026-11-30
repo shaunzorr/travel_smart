@@ -67,9 +67,33 @@ class MigrationTest {
         db.close()
     }
 
-    @Test fun `v1 straight to v5`() {
+    @Test fun `v1 straight to v6`() {
         helper.createDatabase(DB13, 1).close()
-        helper.runMigrationsAndValidate(DB13, 5, true).close()
+        helper.runMigrationsAndValidate(DB13, 6, true).close()
+    }
+
+    @Test fun `v5 to v6 keeps stays, adds plans, documents and checklist that cascade`() {
+        helper.createDatabase(DB56, 5).apply {
+            execSQL("INSERT INTO trips (id, name) VALUES (3, 'Bali')")
+            execSQL(
+                """INSERT INTO stays (id, trip_id, kind, name, check_in, check_out, time_zone, created_at)
+                   VALUES (9, 3, 'RENTAL', 'Villa', '2027-01-02', '2027-01-09', 'Asia/Makassar', 0)""",
+            )
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB56, 6, true)
+        db.execSQL("PRAGMA foreign_keys = ON")
+        db.execSQL("INSERT INTO plans (trip_id, kind, title, start_date, time_zone, created_at) VALUES (3, 'ACTIVITY', 'Surf lesson', '2027-01-04', 'Asia/Makassar', 0)")
+        db.execSQL("INSERT INTO documents (trip_id, stay_id, kind, title, created_at) VALUES (3, 9, 'BOOKING', 'Villa confirmation', 0)")
+        db.execSQL("INSERT INTO documents (trip_id, kind, title, reference, created_at) VALUES (3, 'INSURANCE', 'Insurance', 'POL-1', 0)")
+        db.execSQL("INSERT INTO checklist_items (trip_id, text, section, done, position) VALUES (3, 'Sunscreen', 'Toiletries', 0, 0)")
+        db.execSQL("DELETE FROM stays WHERE id = 9")
+        db.query("SELECT COUNT(*) FROM documents").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(1) }
+        db.execSQL("DELETE FROM trips WHERE id = 3")
+        for (t in listOf("plans", "documents", "checklist_items")) {
+            db.query("SELECT COUNT(*) FROM $t").use { c -> c.moveToFirst(); assertThat(c.getInt(0)).isEqualTo(0) }
+        }
+        db.close()
     }
 
     @Test fun `v4 to v5 keeps trips and flights, adds stays that cascade with their trip`() {
@@ -117,5 +141,6 @@ class MigrationTest {
         const val DB13 = "migration-test-13.db"
         const val DB34 = "migration-test-34.db"
         const val DB45 = "migration-test-45.db"
+        const val DB56 = "migration-test-56.db"
     }
 }

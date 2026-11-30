@@ -134,6 +134,7 @@ class TripSummaryTest {
                 is TimelineEntry.Leg -> it.flight.origin.code + it.flight.destination.code
                 is TimelineEntry.Ground -> "ground-" + it.gap.kind
                 is TimelineEntry.Lodging -> "stay-" + it.stay.name
+                is TimelineEntry.Booking -> "plan-" + it.plan.title
             }
         }
         // The NRT→HND change of airport stays visible; the stay comes after the flight that lands that day.
@@ -141,5 +142,36 @@ class TripSummaryTest {
         val sameAirport = leg("NRT", "MNL", "2026-12-17T01:00:00Z", "2026-12-17T05:30:00Z")
         val s2 = TripSummaries.of(listOf(out, sameAirport), airports::get, stays = listOf(hotel))
         assertThat(TripTimeline.build(listOf(out, sameAirport), s2, listOf(hotel)).none { it is TimelineEntry.Ground }).isTrue()
+    }
+}
+
+class TripPlansTest {
+    private val tyo = ZoneId.of("Asia/Tokyo")
+    private fun plan(id: Long, day: String, time: String?, end: String? = null) = dev.waypoint.core.model.Plan(
+        id = id, tripId = 1, kind = dev.waypoint.core.model.PlanKind.ACTIVITY, title = "p$id",
+        startDate = LocalDate.parse(day), startTime = time?.let(java.time.LocalTime::parse), endDate = end?.let(LocalDate::parse),
+        timeZone = tyo, createdAt = Instant.EPOCH,
+    )
+
+    @Test fun `plans extend dates and keep a plans-only trip in progress until the last ends`() {
+        val tour = plan(1, "2026-12-12", "09:00")
+        val car = plan(2, "2026-12-13", "10:00", end = "2026-12-16")
+        val s = TripSummaries.of(emptyList(), { null }, Instant.parse("2026-12-14T00:00:00Z"), plans = listOf(tour, car))
+        assertThat(s.start).isEqualTo(LocalDate.of(2026, 12, 12))
+        assertThat(s.end).isEqualTo(LocalDate.of(2026, 12, 16))
+        assertThat(s.plans).isEqualTo(2)
+        assertThat(s.phase).isEqualTo(TripPhase.IN_PROGRESS)
+        assertThat(TripSummaries.of(emptyList(), { null }, Instant.parse("2026-12-20T00:00:00Z"), plans = listOf(tour, car)).phase).isEqualTo(TripPhase.COMPLETED)
+    }
+
+    @Test fun `timeline orders plans by start`() {
+        val late = plan(1, "2026-12-12", "19:00"); val early = plan(2, "2026-12-12", "08:00")
+        val s = TripSummaries.of(emptyList(), { null }, plans = listOf(late, early))
+        val ids = TripTimeline.build(emptyList(), s, emptyList(), listOf(late, early)).map { (it as TimelineEntry.Booking).plan.id }
+        assertThat(ids).containsExactly(2L, 1L).inOrder()
+    }
+
+    @Test fun `templates have no duplicate lines`() {
+        PackingTemplate.entries.forEach { t -> assertThat(t.items.map { it.first.lowercase() }).containsNoDuplicates() }
     }
 }

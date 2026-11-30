@@ -22,7 +22,8 @@ interface TripDao {
     /** Deletes [id] if it no longer has flights or stays (its last flight was removed or moved). */
     @Query(
         "DELETE FROM trips WHERE id = :id AND id NOT IN (SELECT trip_id FROM flights WHERE trip_id IS NOT NULL) " +
-            "AND id NOT IN (SELECT trip_id FROM stays)",
+            "AND id NOT IN (SELECT trip_id FROM stays) AND id NOT IN (SELECT trip_id FROM plans) " +
+            "AND id NOT IN (SELECT trip_id FROM documents WHERE trip_id IS NOT NULL) AND id NOT IN (SELECT trip_id FROM checklist_items)",
     )
     suspend fun deleteIfEmpty(id: Long)
 

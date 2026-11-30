@@ -10,7 +10,11 @@ import dev.waypoint.core.common.time.AppClock
 import dev.waypoint.core.data.repository.FlightRepository
 import dev.waypoint.core.data.repository.SettingsRepository
 import dev.waypoint.core.data.repository.TripOverview
+import dev.waypoint.core.data.repository.TripContentRepository
 import dev.waypoint.core.data.repository.TripRepository
+import dev.waypoint.core.domain.trips.PackingTemplate
+import dev.waypoint.core.model.ChecklistItem
+import dev.waypoint.core.model.TravelDocument
 import dev.waypoint.core.ui.map.MapLabel
 import dev.waypoint.core.ui.map.MapLabels
 import dev.waypoint.core.ui.map.MapRoute
@@ -28,8 +32,13 @@ import kotlinx.coroutines.launch
 
 data class TripMapData(val points: List<LatLon>, val routes: List<MapRoute>, val labels: List<MapLabel>)
 
+/** A document plus where it hangs in the trip ("Flight PR428", "Stay: Gracery"); null = whole trip. */
+data class TripDocumentItem(val doc: TravelDocument, val attachedTo: String?)
+
 data class TripDetailUiState(
     val loading: Boolean = true,
+    val documents: List<TripDocumentItem> = emptyList(),
+    val checklist: List<ChecklistItem> = emptyList(),
     /** Null once loaded means the trip no longer exists (deleted, or its last flight removed). */
     val overview: TripOverview? = null,
     val map: TripMapData? = null,
@@ -46,6 +55,7 @@ data class TripDetailUiState(
 class TripDetailViewModel @Inject constructor(
     savedState: SavedStateHandle,
     private val trips: TripRepository,
+    private val content: TripContentRepository,
     flights: FlightRepository,
     settings: SettingsRepository,
     private val clock: AppClock,
@@ -56,12 +66,14 @@ class TripDetailViewModel @Inject constructor(
         trips.observeOverview(tripId),
         trips.observeTrips(),
         flights.observeFlights(),
-        settings.settings,
-        settings.profile,
-    ) { o, allTrips, all, s, p ->
+        combine(settings.settings, settings.profile) { s, p -> s to p },
+        combine(content.observeDocuments(), content.observeChecklist()) { d, c -> d to c },
+    ) { o, allTrips, all, (s, p), (docs, list) ->
         TripDetailUiState(
             loading = false,
             overview = o,
+            documents = o?.let { documentsFor(it, docs) }.orEmpty(),
+            checklist = list.filter { it.tripId == tripId },
             map = o?.let(::mapData),
             choices = FlightChoices.build(all, allTrips.associate { it.trip.id to it.trip.name }, clock.now(), excludeTrip = tripId),
             useMiles = s.useMiles,
@@ -87,6 +99,32 @@ class TripDetailViewModel @Inject constructor(
             labels = visited.distinctBy { MapLabels.cityName(it) }.map { MapLabels.endpoint(it).copy(text = MapLabels.cityName(it)) },
         )
     }
+
+    /** Trip-wide documents plus those on its flights, stays and plans, labelled by owner. */
+    private fun documentsFor(o: TripOverview, docs: List<TravelDocument>): List<TripDocumentItem> {
+        val flights = o.trip.flights.associate { it.flight.id to "Flight ${it.flight.label}" }
+        val stays = o.trip.stays.associate { it.id to it.name }
+        val plans = o.trip.plans.associate { it.id to it.title }
+        return docs.mapNotNull { d ->
+            when {
+                d.flightId != null -> flights[d.flightId]?.let { TripDocumentItem(d, it) }
+                d.stayId != null -> stays[d.stayId]?.let { TripDocumentItem(d, it) }
+                d.planId != null -> plans[d.planId]?.let { TripDocumentItem(d, it) }
+                d.tripId == tripId -> TripDocumentItem(d, null)
+                else -> null
+            }
+        }.sortedWith(compareBy({ it.doc.kind.ordinal }, { it.doc.title.lowercase() }))
+    }
+
+    fun fileFor(doc: TravelDocument): java.io.File? = doc.file?.let(content::fileFor)
+
+    // Packing / to-do list
+    fun addItems(lines: List<Pair<String, String>>) = viewModelScope.launch { content.addChecklist(tripId, lines, state.value.checklist) }
+    fun applyTemplate(t: PackingTemplate) = addItems(t.items)
+    fun setChecked(id: Long, done: Boolean) = viewModelScope.launch { content.setChecked(id, done) }
+    fun deleteItem(id: Long) = viewModelScope.launch { content.deleteItem(id) }
+    fun clearChecked() = viewModelScope.launch { content.clearChecked(tripId) }
+    fun uncheckAll() = viewModelScope.launch { content.uncheckAll(tripId) }
 
     fun rename(name: String) = viewModelScope.launch { trips.rename(tripId, name) }
     fun delete() = viewModelScope.launch { trips.delete(tripId) }

@@ -57,6 +57,10 @@ import dev.waypoint.core.designsystem.theme.Spacing
 import dev.waypoint.core.designsystem.theme.WaypointTheme
 import dev.waypoint.core.model.Stay
 import dev.waypoint.core.model.StayKind
+import dev.waypoint.feature.trips.components.DatePickDialog
+import dev.waypoint.feature.trips.components.DateTimeRow
+import dev.waypoint.feature.trips.components.PlacePicker
+import dev.waypoint.feature.trips.components.TimePickDialog
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -70,8 +74,6 @@ internal fun StayEditRoute(onDone: () -> Unit, vm: StayEditViewModel = hiltViewM
     LaunchedEffect(state.done) { if (state.done) onDone() }
     StayEditScreen(state, onBack = onDone, onEdit = vm::edit, onCheckIn = vm::setCheckIn, onSave = vm::save, onDelete = vm::delete)
 }
-
-private val DATE = DateTimeFormatter.ofPattern("EEE d MMM yyyy")
 
 private enum class Picker { CHECK_IN_DATE, CHECK_OUT_DATE, CHECK_IN_TIME, CHECK_OUT_TIME }
 
@@ -126,7 +128,7 @@ internal fun StayEditScreen(
                 minLines = 2,
                 modifier = Modifier.fillMaxWidth(),
             )
-            PlacePicker(state)  { p -> onEdit { it.copy(place = p) } }
+            PlacePicker(f.place, state.places) { p -> onEdit { it.copy(place = p) } }
 
             Overline("Check-in")
             DateTimeRow(f.checkIn, f.checkInTime, Stay.DEFAULT_CHECK_IN, state.use24Hour, onDate = { picker = Picker.CHECK_IN_DATE }, onTime = { picker = Picker.CHECK_IN_TIME })
@@ -180,45 +182,10 @@ internal fun StayEditScreen(
     }
 
     when (val p = picker) {
-        Picker.CHECK_IN_DATE, Picker.CHECK_OUT_DATE -> {
-            val initial = if (p == Picker.CHECK_IN_DATE) f.checkIn else f.checkOut
-            val ds = rememberDatePickerState(initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
-            DatePickerDialog(
-                onDismissRequest = { picker = null },
-                confirmButton = {
-                    TextButton(onClick = {
-                        ds.selectedDateMillis?.let { ms ->
-                            val d = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate()
-                            if (p == Picker.CHECK_IN_DATE) onCheckIn(d) else onEdit { it.copy(checkOut = d) }
-                        }
-                        picker = null
-                    }) { Text("OK") }
-                },
-                dismissButton = { TextButton(onClick = { picker = null }) { Text("Cancel") } },
-            ) { DatePicker(ds) }
-        }
-        Picker.CHECK_IN_TIME, Picker.CHECK_OUT_TIME -> {
-            val isIn = p == Picker.CHECK_IN_TIME
-            val initial = (if (isIn) f.checkInTime else f.checkOutTime) ?: if (isIn) Stay.DEFAULT_CHECK_IN else Stay.DEFAULT_CHECK_OUT
-            val tp = rememberTimePickerState(initial.hour, initial.minute, state.use24Hour)
-            TimePickerDialog(
-                onDismissRequest = { picker = null },
-                title = { Text(if (isIn) "Check-in time" else "Check-out time") },
-                confirmButton = {
-                    TextButton(onClick = {
-                        val t = LocalTime.of(tp.hour, tp.minute)
-                        onEdit { if (isIn) it.copy(checkInTime = t) else it.copy(checkOutTime = t) }
-                        picker = null
-                    }) { Text("OK") }
-                },
-                dismissButton = {
-                    TextButton(onClick = {
-                        onEdit { if (isIn) it.copy(checkInTime = null) else it.copy(checkOutTime = null) }
-                        picker = null
-                    }) { Text("No time") }
-                },
-            ) { TimePicker(tp) }
-        }
+        Picker.CHECK_IN_DATE -> DatePickDialog(f.checkIn, { picker = null }, onCheckIn)
+        Picker.CHECK_OUT_DATE -> DatePickDialog(f.checkOut, { picker = null }, { d -> onEdit { it.copy(checkOut = d) } })
+        Picker.CHECK_IN_TIME -> TimePickDialog("Check-in time", f.checkInTime ?: Stay.DEFAULT_CHECK_IN, state.use24Hour, { picker = null }) { t -> onEdit { it.copy(checkInTime = t) } }
+        Picker.CHECK_OUT_TIME -> TimePickDialog("Check-out time", f.checkOutTime ?: Stay.DEFAULT_CHECK_OUT, state.use24Hour, { picker = null }) { t -> onEdit { it.copy(checkOutTime = t) } }
         null -> Unit
     }
 
@@ -239,42 +206,4 @@ private fun nameLabel(kind: StayKind) = when (kind) {
     StayKind.HOSTEL -> "Hostel name"
     StayKind.FRIENDS -> "Whose place"
     StayKind.OTHER -> "Name"
-}
-
-@Composable
-private fun DateTimeRow(date: LocalDate, time: LocalTime?, typical: LocalTime, use24Hour: Boolean, onDate: () -> Unit, onTime: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-        OutlinedButton(onClick = onDate, modifier = Modifier.weight(1.6f)) { Text(date.format(DATE), maxLines = 1) }
-        OutlinedButton(onClick = onTime, modifier = Modifier.weight(1f)) {
-            Text(
-                time?.let { clock(it, use24Hour) } ?: "~${clock(typical, use24Hour)}",
-                color = if (time == null) WaypointTheme.colors.textTertiary else androidx.compose.ui.graphics.Color.Unspecified,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-private fun clock(t: LocalTime, h24: Boolean) =
-    t.format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a", Locale.getDefault()))
-
-@Composable
-private fun PlacePicker(state: StayEditUiState, onPick: (dev.waypoint.core.domain.trips.StayPlace) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column {
-        Overline("City (sets the time zone)")
-        Box {
-            OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(state.form.place?.city ?: "Choose", modifier = Modifier.weight(1f))
-                    Text(state.form.place?.zone?.id ?: "", style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
-                }
-            }
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                state.places.forEach { p ->
-                    DropdownMenuItem(text = { Text(p.city) }, onClick = { onPick(p); open = false })
-                }
-            }
-        }
-    }
 }

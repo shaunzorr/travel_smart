@@ -82,3 +82,27 @@ fun dev.waypoint.core.model.Stay.toEntity() = dev.waypoint.core.database.user.en
     checkIn = checkIn, checkOut = checkOut, checkInTime = checkInTime, checkOutTime = checkOutTime,
     timeZone = timeZone, confirmation = confirmation, phone = phone, link = link, notes = notes, createdAt = createdAt,
 )
+
+fun dev.waypoint.core.database.user.entity.PlanEntity.toModel() = dev.waypoint.core.model.Plan(
+    id, tripId, kind, title, startDate, startTime, endDate, endTime, timeZone, location, endLocation, confirmation, phone, link, notes, createdAt,
+)
+
+fun dev.waypoint.core.model.Plan.toEntity() = dev.waypoint.core.database.user.entity.PlanEntity(
+    id, tripId, kind, title, startDate, startTime, endDate, endTime, timeZone, location, endLocation, confirmation, phone, link, notes, createdAt,
+)
+
+fun dev.waypoint.core.database.user.entity.DocumentEntity.toModel() = dev.waypoint.core.model.TravelDocument(
+    id = id, tripId = tripId, flightId = flightId, stayId = stayId, planId = planId, kind = kind, title = title,
+    reference = reference, phone = phone, expiresOn = expiresOn, notes = notes,
+    file = fileName?.let { dev.waypoint.core.model.StoredFile(it, fileDisplayName ?: it, fileMime ?: "application/octet-stream", fileSize ?: 0) },
+    createdAt = createdAt,
+)
+
+fun dev.waypoint.core.model.TravelDocument.toEntity() = dev.waypoint.core.database.user.entity.DocumentEntity(
+    id, tripId, flightId, stayId, planId, kind, title, reference, phone, expiresOn, notes,
+    file?.name, file?.displayName, file?.mimeType, file?.sizeBytes, createdAt,
+)
+
+fun dev.waypoint.core.database.user.entity.ChecklistEntity.toModel() = dev.waypoint.core.model.ChecklistItem(id, tripId, text, section, done, position)
+
+fun dev.waypoint.core.model.ChecklistItem.toEntity() = dev.waypoint.core.database.user.entity.ChecklistEntity(id, tripId, text, section, done, position)

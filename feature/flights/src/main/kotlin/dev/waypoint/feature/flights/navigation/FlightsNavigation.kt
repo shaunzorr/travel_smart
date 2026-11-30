@@ -23,7 +23,7 @@ fun NavGraphBuilder.flightsScreens(
     onOpenLogbook: () -> Unit,
     onOpenStats: () -> Unit,
     onOpenTrips: () -> Unit,
-    onOpenTrip: (Long) -> Unit,
+    detailLinks: dev.waypoint.feature.flights.detail.FlightDetailLinks,
     onBack: () -> Unit,
 ) {
     composable<HomeDestination> {
@@ -34,6 +34,6 @@ fun NavGraphBuilder.flightsScreens(
     }
     composable<FlightDetailDestination> { entry ->
         val dest = entry.toRoute<FlightDetailDestination>()
-        FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack, onOpenTrip = onOpenTrip)
+        FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack, links = detailLinks)
     }
 }
