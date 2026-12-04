@@ -11,4 +11,12 @@ import androidx.room.migration.Migration
  */
 object UserMigrations {
     val ALL: Array<Migration> = arrayOf()
+
+    /** v6 → v7: the documents, plans and packing-list features were removed. */
+    @androidx.room.DeleteTable.Entries(
+        androidx.room.DeleteTable(tableName = "documents"),
+        androidx.room.DeleteTable(tableName = "plans"),
+        androidx.room.DeleteTable(tableName = "checklist_items"),
+    )
+    class DropTripContent : androidx.room.migration.AutoMigrationSpec
 }

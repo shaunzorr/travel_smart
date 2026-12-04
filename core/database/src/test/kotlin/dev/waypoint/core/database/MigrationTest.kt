@@ -67,9 +67,26 @@ class MigrationTest {
         db.close()
     }
 
-    @Test fun `v1 straight to v6`() {
+    @Test fun `v1 straight to v7`() {
         helper.createDatabase(DB13, 1).close()
-        helper.runMigrationsAndValidate(DB13, 6, true).close()
+        helper.runMigrationsAndValidate(DB13, 7, true).close()
+    }
+
+    @Test fun `v6 to v7 drops documents, plans and lists but keeps trips, flights and stays`() {
+        helper.createDatabase(DB67, 6).apply {
+            execSQL("INSERT INTO trips (id, name) VALUES (3, 'Bali')")
+            execSQL(
+                """INSERT INTO stays (id, trip_id, kind, name, check_in, check_out, time_zone, created_at)
+                   VALUES (9, 3, 'RENTAL', 'Villa', '2027-01-02', '2027-01-09', 'Asia/Makassar', 0)""",
+            )
+            execSQL("INSERT INTO plans (trip_id, kind, title, start_date, time_zone, created_at) VALUES (3, 'ACTIVITY', 'Surf', '2027-01-04', 'Asia/Makassar', 0)")
+            execSQL("INSERT INTO checklist_items (trip_id, text, section, done, position) VALUES (3, 'Sunscreen', '', 0, 0)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB67, 7, true)
+        db.query("SELECT name FROM stays WHERE trip_id = 3").use { c -> assertThat(c.moveToFirst()).isTrue(); assertThat(c.getString(0)).isEqualTo("Villa") }
+        db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('documents', 'plans', 'checklist_items')").use { c -> assertThat(c.count).isEqualTo(0) }
+        db.close()
     }
 
     @Test fun `v5 to v6 keeps stays, adds plans, documents and checklist that cascade`() {
@@ -142,5 +159,6 @@ class MigrationTest {
         const val DB34 = "migration-test-34.db"
         const val DB45 = "migration-test-45.db"
         const val DB56 = "migration-test-56.db"
+        const val DB67 = "migration-test-67.db"
     }
 }

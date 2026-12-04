@@ -299,3 +299,12 @@ Goal: one app for the whole trip (Flighty + Tripsy, local-only).
 - **Fix:** "not stated" is now an empty string (plain `string`), the optional document is a 0–1 item `documents` array, and cabin uses `UNKNOWN`. Zero union types. `ItinerarySchemaTest` now enforces the documented limits; `ImportMapper` treats blank as absent (tested).
 - Errors now show the API's own message (`apiMessage()`), not just the status code.
 - Images Claude doesn't accept (e.g. HEIC) are re-encoded to JPEG, and never sent mislabelled.
+
+## 18. Removed: documents, plans and packing lists (schema v7)
+Removed at the user's request (they won't use them). Supersedes §16 and the document/plan parts of §17.
+- **Database:** `AutoMigration(6 → 7, spec = UserMigrations.DropTripContent)` drops `documents`, `plans` and `checklist_items` (tested: trips, flights and stays survive, the three tables are gone). Any data in them is deleted on update.
+- **Files:** `LegacyFiles.clean` deletes `files/documents` on app start (a no-op once gone). FileProvider, camera feature flag and the device-transfer rule for documents are removed.
+- **Trip screen:** back to one itinerary (flights, ground time, stays); no tabs, no insurance shortcut. Trip summary/timeline no longer know about plans.
+- **Flight screen:** Documents card removed.
+- **Share to Waypoint:** now flights and stays only. Claude's schema has just those (3 objects, still zero union types); shared files are read into memory for the request and never stored; nothing is attached to the trip.
+- **Backup:** export no longer has plans/documents/checklists; older format-3 files still restore (unknown keys are ignored), those parts are skipped.

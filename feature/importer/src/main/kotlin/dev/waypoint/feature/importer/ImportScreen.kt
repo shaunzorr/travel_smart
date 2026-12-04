@@ -50,7 +50,6 @@ import dev.waypoint.core.data.importer.DraftFlight
 import dev.waypoint.core.designsystem.component.SectionCard
 import dev.waypoint.core.designsystem.theme.Spacing
 import dev.waypoint.core.designsystem.theme.WaypointTheme
-import dev.waypoint.core.model.Plan
 import dev.waypoint.core.model.Stay
 import java.time.Instant
 import java.time.ZoneId
@@ -151,8 +150,8 @@ private fun ReviewList(r: Review, onEdit: ((Review) -> Review) -> Unit) {
     ) {
         item("summary") {
             SectionCard {
-                val found = d.flights.size + d.stays.size + d.plans.size
-                Text(if (found == 0) "Found a document" else "Found $found booking" + if (found == 1) "" else "s", style = MaterialTheme.typography.titleLarge)
+                val found = d.flights.size + d.stays.size
+                Text("Found $found booking" + if (found == 1) "" else "s", style = MaterialTheme.typography.titleLarge)
                 Text(
                     "Read by Claude Opus 5.5 · about ${cents(d.costUsd)}. Check the details: anything wrong can be edited after saving.",
                     style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textSecondary,
@@ -176,21 +175,6 @@ private fun ReviewList(r: Review, onEdit: ((Review) -> Review) -> Unit) {
                     if (i > 0) HorizontalDivider(color = WaypointTheme.colors.outline)
                     CheckRow(i in r.stays, { on -> onEdit { it.copy(stays = toggle(it.stays, i, on)) } }, s.name, stayLine(s))
                 }
-            }
-        }
-        if (d.plans.isNotEmpty()) item("plans") {
-            SectionCard(title = "Other bookings") {
-                d.plans.forEachIndexed { i, p ->
-                    if (i > 0) HorizontalDivider(color = WaypointTheme.colors.outline)
-                    CheckRow(i in r.plans, { on -> onEdit { it.copy(plans = toggle(it.plans, i, on)) } }, "${p.kind.label}: ${p.title}", planLine(p))
-                }
-            }
-        }
-        if (d.files.isNotEmpty() || d.document != null) item("doc") {
-            SectionCard(title = "Document") {
-                val what = d.document?.let { "${it.kind.label}: ${it.title}" } ?: "Confirmation"
-                val files = d.files.joinToString { it.displayName }.ifEmpty { "details only, no file" }
-                CheckRow(r.keepDocument, { on -> onEdit { it.copy(keepDocument = on) } }, what, listOfNotNull(d.document?.reference, files).joinToString(" · "))
             }
         }
         item("space") { Spacer(Modifier.height(Spacing.xl)) }
@@ -254,12 +238,6 @@ private fun stayLine(s: Stay): String = listOfNotNull(
     s.checkInTime?.let { "in ${it.format(CLOCK)}" },
     s.confirmation?.let { "Conf. $it" },
     s.address,
-).joinToString(" · ")
-
-private fun planLine(p: Plan): String = listOfNotNull(
-    p.startDate.format(DAY) + (p.startTime?.let { " ${it.format(CLOCK)}" } ?: ""),
-    listOfNotNull(p.location, p.endLocation).joinToString(" → ").ifEmpty { null },
-    p.confirmation?.let { "Conf. $it" },
 ).joinToString(" · ")
 
 private fun cents(usd: Double): String = if (usd < 0.01) "under 1¢" else String.format(Locale.US, "%.0f¢", usd * 100)

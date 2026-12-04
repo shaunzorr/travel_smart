@@ -29,14 +29,12 @@ data class Review(
     val draft: ImportDraft,
     val flights: Set<Int>,
     val stays: Set<Int>,
-    val plans: Set<Int>,
-    val keepDocument: Boolean,
     /** null = new trip named [newTripName]. */
     val tripId: Long?,
     val newTripName: String,
     val trips: List<TripOption>,
 ) {
-    val count: Int get() = flights.size + stays.size + plans.size + if (keepDocument) 1 else 0
+    val count: Int get() = flights.size + stays.size
     val canSave: Boolean get() = count > 0 && (tripId != null || newTripName.isNotBlank())
 }
 
@@ -71,8 +69,7 @@ class ImportViewModel @Inject constructor(
                     ImportUiState.Reviewing(
                         Review(
                             draft = d,
-                            flights = d.flights.indices.toSet(), stays = d.stays.indices.toSet(), plans = d.plans.indices.toSet(),
-                            keepDocument = d.files.isNotEmpty() || d.document != null,
+                            flights = d.flights.indices.toSet(), stays = d.stays.indices.toSet(),
                             tripId = d.suggestedTripId, newTripName = d.tripName, trips = options,
                         ),
                     )
@@ -94,7 +91,7 @@ class ImportViewModel @Inject constructor(
         viewModelScope.launch {
             val outcome = importer.apply(
                 r.draft,
-                ImportSelection(r.flights, r.stays, r.plans, r.keepDocument, r.tripId?.let { ImportTarget.ExistingTrip(it) } ?: ImportTarget.NewTrip(r.newTripName.trim())),
+                ImportSelection(r.flights, r.stays, r.tripId?.let { ImportTarget.ExistingTrip(it) } ?: ImportTarget.NewTrip(r.newTripName.trim())),
             )
             _state.value = ImportUiState.Done(outcome)
         }

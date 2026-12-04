@@ -44,7 +44,6 @@ class FlightRepository @Inject constructor(
     private val reference: ReferenceRepository,
     // Provider<> breaks the cycle: tracking reads flights via this repository.
     private val tracking: Provider<TrackingController>,
-    private val content: Provider<TripContentRepository>,
 ) {
     fun observeFlights(): Flow<List<FlightWithBooking>> =
         combine(flightDao.observeAll(), bookingDao.observeAll()) { flights, bookings ->
@@ -183,7 +182,6 @@ class FlightRepository @Inject constructor(
     suspend fun delete(id: Long) {
         flightDao.delete(id)
         tracking.get().reschedule()
-        content.get().sweepFiles() // its documents were cascade-deleted; drop their files
     }
 
     /** User-set seat types win; otherwise infer from seat letter + the aircraft's typical layout. */

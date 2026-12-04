@@ -27,7 +27,7 @@ class ItinerarySchemaTest {
             @Suppress("UNCHECKED_CAST") val props = (obj["properties"] as Map<String, Any>).keys
             assertWithMessage("$path required").that(obj["required"] as List<*>).containsExactlyElementsIn(props)
         }
-        assertThat(objects).isEqualTo(5) // root, flight, stay, plan, document
+        assertThat(objects).isEqualTo(3) // root, flight, stay
     }
 
     /** Documented limits: at most 16 union-type fields (anyOf or type arrays) and 24 optional fields per request. */
@@ -60,7 +60,6 @@ class ItinerarySchemaTest {
         val it = Json { ignoreUnknownKeys = true }.decodeFromString<ExtractedItinerary>(reply)
         assertThat(it.flights.single().arrivalDate).isEmpty()
         assertThat(it.stays.single().checkInTime).isEqualTo("14:00")
-        assertThat(it.document?.reference).isEqualTo("GR8812")
         assertThat(it.isEmpty).isFalse()
     }
 }

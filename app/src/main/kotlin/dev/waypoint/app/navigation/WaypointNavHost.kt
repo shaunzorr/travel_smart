@@ -27,8 +27,6 @@ import dev.waypoint.feature.settings.NotificationsDestination
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
 import dev.waypoint.feature.flights.detail.FlightDetailLinks
-import dev.waypoint.feature.trips.DocumentEditDestination
-import dev.waypoint.feature.trips.PlanEditDestination
 import dev.waypoint.feature.trips.StayEditDestination
 import dev.waypoint.feature.trips.TripsNavigator
 import dev.waypoint.feature.trips.TripDetailDestination
@@ -67,11 +65,7 @@ fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
             onOpenLogbook = { nav.navigate(LogbookDestination) { launchSingleTop = true } },
             onOpenStats = { nav.navigate(StatsDestination) { launchSingleTop = true } },
             onOpenTrips = { nav.navigate(TripsDestination) { launchSingleTop = true } },
-            detailLinks = FlightDetailLinks(
-                openTrip = { nav.navigate(TripDetailDestination(it)) },
-                addDocument = { nav.navigate(DocumentEditDestination(flightId = it)) },
-                editDocument = { nav.navigate(DocumentEditDestination(documentId = it)) },
-            ),
+            detailLinks = FlightDetailLinks(openTrip = { nav.navigate(TripDetailDestination(it)) }),
             onBack = { nav.popBackStack() },
         )
         statsScreen(
@@ -109,8 +103,6 @@ fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
                 openTrip = { nav.navigate(TripDetailDestination(it)) },
                 openFlight = { nav.navigate(FlightDetailDestination(it)) },
                 editStay = { trip, stay -> nav.navigate(StayEditDestination(trip, stay)) },
-                editPlan = { trip, plan -> nav.navigate(PlanEditDestination(trip, plan)) },
-                editDocument = { nav.navigate(it) },
                 importBooking = { uris, text -> nav.navigate(ImportDestination(uris, text)) },
             ),
         )

@@ -59,8 +59,6 @@ data class FlightDetailUiState(
     val geo: FlightGeo? = null,
     val weather: EndpointWeather = EndpointWeather(),
     val useMiles: Boolean = false,
-    /** Documents on this flight (boarding pass, e-ticket, receipt). */
-    val documents: List<dev.waypoint.core.model.TravelDocument> = emptyList(),
 ) {
     val trip: TripWithFlights? get() = item?.flight?.tripId?.let { id -> trips.firstOrNull { it.trip.id == id } }
 }
@@ -71,7 +69,6 @@ class FlightDetailViewModel @AssistedInject constructor(
     private val flights: FlightRepository,
     private val reference: ReferenceRepository,
     private val tripRepo: TripRepository,
-    private val content: dev.waypoint.core.data.repository.TripContentRepository,
     private val weatherRepo: WeatherRepository,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     settings: SettingsRepository,
@@ -100,9 +97,7 @@ class FlightDetailViewModel @AssistedInject constructor(
         flights.observeEvents(flightId),
         aircraft,
         combine(settings.settings, settings.profile) { s, p -> s to p },
-        combine(refreshing, deleted, flights.observeFlights(), tripRepo.observeTrips(), combine(geo, weather, content.observeDocuments()) { g, w, docs -> Triple(g, w, docs) }) { r, d, all, trips, gw ->
-            Extras(r, d, all, trips, gw.first, gw.second, gw.third.filter { it.flightId == flightId })
-        },
+        combine(refreshing, deleted, flights.observeFlights(), tripRepo.observeTrips(), combine(geo, weather) { g, w -> g to w }) { r, d, all, trips, gw -> Extras(r, d, all, trips, gw.first, gw.second) },
     ) { item, events, type, (s, p), x ->
         FlightDetailUiState(
             loading = false, item = item, events = events, aircraft = type,
@@ -113,7 +108,6 @@ class FlightDetailViewModel @AssistedInject constructor(
             geo = x.geo,
             weather = x.weather,
             useMiles = s.useMiles,
-            documents = x.documents,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FlightDetailUiState())
 
@@ -161,10 +155,7 @@ class FlightDetailViewModel @AssistedInject constructor(
         val trips: List<TripWithFlights>,
         val geo: FlightGeo?,
         val weather: EndpointWeather,
-        val documents: List<dev.waypoint.core.model.TravelDocument>,
     )
-
-    fun fileFor(doc: dev.waypoint.core.model.TravelDocument): java.io.File? = doc.file?.let(content::fileFor)
 
     init {
         // Coordinates (offline) and weather (network, cached) once the flight is known; re-run

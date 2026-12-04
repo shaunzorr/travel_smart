@@ -102,7 +102,6 @@ internal fun FlightDetailRoute(
         nearestAirport = viewModel::nearestAirport,
         onTakeoff = viewModel::setManualTakeoff,
         links = links,
-        fileFor = viewModel::fileFor,
     )
 }
 
@@ -122,7 +121,6 @@ internal fun FlightDetailScreen(
     nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
     onTakeoff: (java.time.Instant?) -> Unit,
     links: FlightDetailLinks,
-    fileFor: (dev.waypoint.core.model.TravelDocument) -> java.io.File?,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var menu by remember { mutableStateOf(false) }
@@ -176,7 +174,7 @@ internal fun FlightDetailScreen(
         if (item == null) return@Scaffold
         val times = rememberTimeDisplay(state.use24Hour, state.homeZone)
         PullToRefreshBox(isRefreshing = state.refreshing, onRefresh = { if (!item.flight.isHistorical) onRefresh() }, modifier = Modifier.padding(padding).fillMaxSize()) {
-            DetailContent(state, item, times, onCopied = { haptics.confirm() }, nearestAirport = nearestAirport, onTakeoff = onTakeoff, links = links, fileFor = fileFor)
+            DetailContent(state, item, times, onCopied = { haptics.confirm() }, nearestAirport = nearestAirport, onTakeoff = onTakeoff, links = links)
         }
     }
 
@@ -215,7 +213,6 @@ private fun DetailContent(
     nearestAirport: suspend (dev.waypoint.core.common.geo.LatLon) -> Pair<dev.waypoint.core.model.Airport, Double>?,
     onTakeoff: (java.time.Instant?) -> Unit,
     links: FlightDetailLinks,
-    fileFor: (dev.waypoint.core.model.TravelDocument) -> java.io.File?,
 ) {
     val f = item.flight
     val live = f.live
@@ -273,7 +270,6 @@ private fun DetailContent(
         if (state.trip != null || state.connections.isNotEmpty()) {
             item("trip") { TripCard(state, f.id, times, links.openTrip) }
         }
-        item("documents") { FlightDocumentsCard(state, f.id, links, fileFor) }
         state.geo?.let { g -> item("route") { RouteCard(f, g, state.useMiles, times, nearestAirport, onTakeoff) } }
         item("departure") {
             EndpointCard("Departure", f.origin, live.departure, live.departureTerminal, live.departureGate, belt = null, times = times, weather = state.weather.departure)

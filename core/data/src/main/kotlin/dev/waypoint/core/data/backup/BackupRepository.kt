@@ -33,7 +33,7 @@ import javax.inject.Inject
 import javax.inject.Provider
 import javax.inject.Singleton
 
-data class ImportSummary(val added: Int, val skippedDuplicates: Int, val trips: Int, val stays: Int = 0, val documents: Int = 0)
+data class ImportSummary(val added: Int, val skippedDuplicates: Int, val trips: Int, val stays: Int = 0)
 
 /** Builds and restores [BackupDocument]s. Restore merges: existing flights are never overwritten. */
 @Singleton
@@ -56,9 +56,6 @@ class BackupRepository @Inject constructor(
             },
             profile = db.profileDao().get()?.toModel()?.let { BProfile(it.homeAirportCode, it.homeTimeZone?.id, it.passportExpiry?.toString()) },
             stays = db.stayDao().getAll().map { it.toModel().toBackup() },
-            plans = db.planDao().getAll().map { it.toModel().toBackup() },
-            documents = db.documentDao().getAll().map { it.toModel().toBackup() },
-            checklist = db.checklistDao().getAll().map { it.toModel().toBackup() },
         )
     }
 
@@ -66,10 +63,7 @@ class BackupRepository @Inject constructor(
         var added = 0
         var skipped = 0
         var staysAdded = 0
-        var docsAdded = 0
         db.withTransaction {
-            val flightIds = HashMap<Long, Long>()
-            val stayIds = HashMap<Long, Long>()
             val existing = db.flightDao().getAll().map { dedupeKey(it.toModel()) }.toMutableSet()
             val existingTrips = db.tripDao().getAll().associateBy { it.name }
             val tripIds = doc.trips.associate { t ->
@@ -79,7 +73,6 @@ class BackupRepository @Inject constructor(
                 val f = b.toModel(tripIds[b.tripId]) ?: continue
                 if (!existing.add(dedupeKey(f))) { skipped++; continue }
                 val id = db.flightDao().insert(f.toEntity())
-                if (b.id != 0L) flightIds[b.id] = id
                 b.booking?.let { db.bookingDao().upsert(it.toModel(id).toEntity()) }
                 if (b.events.isNotEmpty()) {
                     db.eventDao().insertAll(
@@ -95,29 +88,9 @@ class BackupRepository @Inject constructor(
             for (b in doc.stays) {
                 val stay = b.toModel(tripIds[b.tripId] ?: continue) ?: continue
                 if (!existingStays.add(listOf(stay.tripId, stay.name, stay.checkIn, stay.checkOut).joinToString("|"))) continue
-                val newId = db.stayDao().insert(stay.toEntity())
-                if (b.id != 0L) stayIds[b.id] = newId
+                db.stayDao().insert(stay.toEntity())
                 staysAdded++
             }
-            // Plans, documents and lists only come with a newly restored trip's content: re-importing
-            // the same file must not duplicate them.
-            val freshTrips = doc.trips.filter { t -> existingTrips[t.name] == null }.mapNotNull { tripIds[it.id] }.toSet()
-            val planIds = HashMap<Long, Long>()
-            for (b in doc.plans) {
-                val tripId = tripIds[b.tripId]?.takeIf { it in freshTrips } ?: continue
-                b.toModel(tripId)?.let { planIds[b.id] = db.planDao().insert(it.toEntity()) }
-            }
-            for (b in doc.documents) {
-                val flight = b.flightId?.let { flightIds[it] }
-                val trip = b.tripId?.let { tripIds[it] }?.takeIf { it in freshTrips }
-                if (flight == null && trip == null) continue
-                val d = b.toModel(trip, flight, b.stayId?.let { stayIds[it] }, b.planId?.let { planIds[it] }) ?: continue
-                db.documentDao().insert(d.toEntity())
-                docsAdded++
-            }
-            db.checklistDao().insertAll(
-                doc.checklist.mapNotNull { c -> tripIds[c.tripId]?.takeIf { it in freshTrips }?.let { c.toModel(it).toEntity() } },
-            )
             if (db.profileDao().get() == null) {
                 doc.profile?.let { p ->
                     db.profileDao().upsert(Profile(p.homeAirportCode, ZoneResolver.resolve(p.homeTimeZone), p.passportExpiry?.let(LocalDate::parse)).toEntity())
@@ -125,7 +98,7 @@ class BackupRepository @Inject constructor(
             }
         }
         tracking.get().reschedule()
-        return ImportSummary(added, skipped, doc.trips.size, staysAdded, docsAdded)
+        return ImportSummary(added, skipped, doc.trips.size, staysAdded)
     }
 
     private fun dedupeKey(f: Flight) = listOf(f.ident?.display, f.localDepartureDate, f.origin.code, f.destination.code).joinToString("|")

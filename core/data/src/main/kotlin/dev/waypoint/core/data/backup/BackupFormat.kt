@@ -17,35 +17,15 @@ data class BackupDocument(
     val profile: BProfile? = null,
     /** Added in format 2; absent (empty) in older files. */
     val stays: List<BStay> = emptyList(),
-    /** Added in format 3. Document files themselves are not included, only their details. */
-    val plans: List<BPlan> = emptyList(),
-    val documents: List<BDocument> = emptyList(),
-    val checklist: List<BChecklistItem> = emptyList(),
+    // Format 3 also carried plans, documents and checklists (features since removed); readers ignore them.
 ) {
     companion object { const val CURRENT_VERSION = 3 }
 }
 
-@Serializable
-data class BPlan(
-    val id: Long, val tripId: Long, val kind: String, val title: String,
-    val startDate: String, val startTime: String?, val endDate: String?, val endTime: String?, val timeZone: String,
-    val location: String?, val endLocation: String?, val confirmation: String?, val phone: String?, val link: String?, val notes: String?,
-    val createdAt: Long,
-)
-
-@Serializable
-data class BDocument(
-    val tripId: Long?, val flightId: Long?, val stayId: Long?, val planId: Long?,
-    val kind: String, val title: String, val reference: String?, val phone: String?, val expiresOn: String?, val notes: String?,
-    val fileName: String?, val createdAt: Long,
-)
-
-@Serializable data class BChecklistItem(val tripId: Long, val text: String, val section: String, val done: Boolean, val position: Int)
 
 @Serializable
 data class BStay(
     val tripId: Long,
-    /** Format 3+: lets documents find their stay on restore. */
     val id: Long = 0, val kind: String, val name: String, val address: String?,
     val checkIn: String, val checkOut: String, val checkInTime: String?, val checkOutTime: String?, val timeZone: String,
     val confirmation: String?, val phone: String?, val link: String?, val notes: String?, val createdAt: Long,
@@ -58,7 +38,6 @@ data class BStay(
 @Serializable
 data class BFlight(
     val tripId: Long?,
-    /** Format 3+: lets documents find their flight on restore. */
     val id: Long = 0,
     val airlineIata: String?, val airlineIcao: String?, val flightNumber: String?,
     val operatingIdent: String?, val codeshares: List<String>,

@@ -7,7 +7,6 @@ import dev.waypoint.core.model.CabinClass
 import dev.waypoint.core.model.StayKind
 import dev.waypoint.data.ai.ExtractedFlight
 import dev.waypoint.data.ai.ExtractedItinerary
-import dev.waypoint.data.ai.ExtractedPlan
 import dev.waypoint.data.ai.ExtractedStay
 import java.time.Instant
 import java.time.LocalDate
@@ -64,20 +63,17 @@ class ImportMapperTest {
         assertThat(d.skipped.first()).contains("QQQ")
     }
 
-    @Test fun `stay and plan zones come from the stated zone, else the landing city, else the last arrival`() {
+    @Test fun `stay zones come from the stated zone, else the landing city, else the last arrival`() {
         val d = map(ExtractedItinerary(
             flights = listOf(ExtractedFlight("PR", "428", "2026-12-10", "MNL", "NRT", "11:30", null, "16:40")),
             stays = listOf(
                 ExtractedStay("RENTAL", "Loft", city = "Tokyo", checkIn = "2026-12-10", checkOut = "2026-12-14", checkInTime = "16:00"),
                 ExtractedStay("weird", "Ryokan", timeZone = "Asia/Tokyo", checkIn = "2026-12-14", checkOut = "2026-12-17"),
             ),
-            plans = listOf(ExtractedPlan("TRAIN", "Shinkansen", "2026-12-12", "08:30", endDate = "2026-12-11")),
         ))
         assertThat(d.stays.map { it.timeZone }).containsExactly(tyo, tyo)
         assertThat(d.stays[0].checkInTime).isEqualTo(LocalTime.of(16, 0))
         assertThat(d.stays[1].kind).isEqualTo(StayKind.OTHER) // unknown kind falls back, not dropped
-        assertThat(d.plans.single().timeZone).isEqualTo(tyo)
-        assertThat(d.plans.single().endDate).isNull() // end before start is discarded
         assertThat(d.tripName).isEqualTo("Tokyo")
     }
 }

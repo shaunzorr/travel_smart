@@ -12,14 +12,10 @@ data class ExtractedItinerary(
     val tripName: String? = null,
     val flights: List<ExtractedFlight> = emptyList(),
     val stays: List<ExtractedStay> = emptyList(),
-    val plans: List<ExtractedPlan> = emptyList(),
-    val documents: List<ExtractedDocument> = emptyList(),
     /** Anything Claude had to assume or couldn't read, shown to the user before saving. */
     val notes: String? = null,
 ) {
-    /** The shared document's details, if Claude recognised one. */
-    val document: ExtractedDocument? get() = documents.firstOrNull()
-    val isEmpty: Boolean get() = flights.isEmpty() && stays.isEmpty() && plans.isEmpty() && document == null
+    val isEmpty: Boolean get() = flights.isEmpty() && stays.isEmpty()
 }
 
 @Serializable
@@ -50,28 +46,4 @@ data class ExtractedStay(
     val checkOutTime: String? = null,
     val confirmation: String? = null,
     val phone: String? = null,
-)
-
-@Serializable
-data class ExtractedPlan(
-    val kind: String,
-    val title: String,
-    val startDate: String,
-    val startTime: String? = null,
-    val endDate: String? = null,
-    val endTime: String? = null,
-    val timeZone: String? = null,
-    val location: String? = null,
-    val endLocation: String? = null,
-    val confirmation: String? = null,
-    val phone: String? = null,
-)
-
-@Serializable
-data class ExtractedDocument(
-    val kind: String,
-    val title: String,
-    val reference: String? = null,
-    val phone: String? = null,
-    val expiresOn: String? = null,
 )

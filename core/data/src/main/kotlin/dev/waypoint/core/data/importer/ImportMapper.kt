@@ -4,13 +4,9 @@ import dev.waypoint.core.common.time.ZoneResolver
 import dev.waypoint.core.model.Airport
 import dev.waypoint.core.model.Booking
 import dev.waypoint.core.model.CabinClass
-import dev.waypoint.core.model.DocumentKind
 import dev.waypoint.core.model.FlightIdent
-import dev.waypoint.core.model.Plan
-import dev.waypoint.core.model.PlanKind
 import dev.waypoint.core.model.Stay
 import dev.waypoint.core.model.StayKind
-import dev.waypoint.core.model.TravelDocument
 import dev.waypoint.data.ai.ExtractedFlight
 import dev.waypoint.data.ai.ExtractedItinerary
 import java.time.Instant
@@ -27,7 +23,7 @@ object ImportMapper {
     fun map(ex: ExtractedItinerary, airports: (String) -> Airport?, now: Instant, phoneZone: ZoneId): ImportDraft {
         val skipped = mutableListOf<String>()
         val flights = ex.flights.mapNotNull { f -> flight(f, airports, skipped) }
-        // Zone for stays/plans with no usable zone: the city a flight lands in, else the last arrival, else the phone.
+        // Zone for stays with no usable zone: the city a flight lands in, else the last arrival, else the phone.
         val landings = flights.map { it.destination }
         fun zoneFor(declared: String?, city: String?): ZoneId =
             declared?.takeIf { it.isNotBlank() }?.let(ZoneResolver::resolve)
@@ -45,29 +41,11 @@ object ImportMapper {
                 createdAt = now,
             )
         }
-        val plans = ex.plans.mapNotNull { p ->
-            val start = date(p.startDate) ?: run { skipped += "“${p.title}”: date unreadable"; return@mapNotNull null }
-            val end = date(p.endDate)?.takeIf { !it.isBefore(start) }
-            Plan(
-                tripId = 0, kind = enumOr(p.kind, PlanKind.OTHER), title = p.title.trim(),
-                startDate = start, startTime = time(p.startTime), endDate = end, endTime = time(p.endTime).takeIf { end != null },
-                timeZone = zoneFor(p.timeZone, null), location = p.location?.trim()?.ifEmpty { null }, endLocation = p.endLocation?.trim()?.ifEmpty { null },
-                confirmation = p.confirmation?.trim()?.ifEmpty { null }, phone = p.phone?.trim()?.ifEmpty { null }, createdAt = now,
-            )
-        }
-        val document = ex.document?.let { d ->
-            TravelDocument(
-                kind = enumOr(d.kind, DocumentKind.BOOKING), title = d.title.trim(), reference = d.reference?.trim()?.ifEmpty { null },
-                phone = d.phone?.trim()?.ifEmpty { null }, expiresOn = date(d.expiresOn), createdAt = now,
-            )
-        }
         val name = ex.tripName.text()
             ?: stays.firstOrNull()?.let { it.address?.substringAfterLast(',')?.trim() }
             ?: flights.firstOrNull()?.destination?.displayCity
-            ?: plans.firstOrNull()?.title
-            ?: document?.title
             ?: "Trip"
-        return ImportDraft(name, flights, stays, plans, document, notes = ex.notes.text(), skipped = skipped)
+        return ImportDraft(name, flights, stays, notes = ex.notes.text(), skipped = skipped)
     }
 
     private fun flight(f: ExtractedFlight, airports: (String) -> Airport?, skipped: MutableList<String>): DraftFlight? {

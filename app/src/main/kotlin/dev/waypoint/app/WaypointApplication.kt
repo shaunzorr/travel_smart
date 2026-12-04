@@ -23,6 +23,7 @@ class WaypointApplication : Application(), Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         NotificationChannels.ensure(this)
+        Thread { LegacyFiles.clean(this) }.start()
         // Poll-on-open: every time any screen of the app comes to the foreground.
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = tracking.onAppForeground()

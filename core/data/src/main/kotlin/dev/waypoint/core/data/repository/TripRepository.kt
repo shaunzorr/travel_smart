@@ -28,14 +28,12 @@ data class TripWithFlights(
     val trip: Trip,
     val flights: List<FlightWithBooking>,
     val stays: List<Stay> = emptyList(),
-    val plans: List<dev.waypoint.core.model.Plan> = emptyList(),
 ) {
     val legs get() = flights.sortedBy { it.flight.live.departure.best }
-    val startDate get() = listOfNotNull(legs.firstOrNull()?.flight?.localDepartureDate, stays.minOfOrNull { it.checkIn }, plans.minOfOrNull { it.startDate }).minOrNull()
+    val startDate get() = listOfNotNull(legs.firstOrNull()?.flight?.localDepartureDate, stays.minOfOrNull { it.checkIn }).minOrNull()
     val endDate get() = listOfNotNull(
         legs.lastOrNull()?.flight?.let { f -> f.live.arrival.best?.atZone(f.destination.timeZone)?.toLocalDate() ?: f.localDepartureDate },
         stays.maxOfOrNull { it.checkOut },
-        plans.maxOfOrNull { it.lastDate },
     ).maxOrNull()
 }
 
@@ -55,16 +53,14 @@ class TripRepository @Inject constructor(
     private val reference: ReferenceRepository,
     private val clock: AppClock,
     private val tracking: javax.inject.Provider<dev.waypoint.core.data.tracking.TrackingController>,
-    private val content: TripContentRepository,
 ) {
     private val airportCache = ConcurrentHashMap<String, Airport>()
     private val missing = ConcurrentHashMap.newKeySet<String>()
 
-    fun observeTrips(): Flow<List<TripWithFlights>> = combine(trips.observeAll(), flights.observeFlights(), stayDao.observeAll(), content.observePlans()) { ts, fs, ss, ps ->
+    fun observeTrips(): Flow<List<TripWithFlights>> = combine(trips.observeAll(), flights.observeFlights(), stayDao.observeAll()) { ts, fs, ss ->
         val byTrip = fs.groupBy { it.flight.tripId }
         val staysByTrip = ss.map { it.toModel() }.groupBy { it.tripId }
-        val plansByTrip = ps.groupBy { it.tripId }
-        ts.map { t -> TripWithFlights(t.toModel(), byTrip[t.id].orEmpty(), staysByTrip[t.id].orEmpty(), plansByTrip[t.id].orEmpty()) }
+        ts.map { t -> TripWithFlights(t.toModel(), byTrip[t.id].orEmpty(), staysByTrip[t.id].orEmpty()) }
             .sortedByDescending { it.startDate }
     }
 
@@ -84,7 +80,7 @@ class TripRepository @Inject constructor(
     private suspend fun overview(t: TripWithFlights, now: java.time.Instant): TripOverview {
         val codes = t.flights.flatMap { listOf(it.flight.origin.code, it.flight.destination.code) }.toSet()
         val airports = codes.mapNotNull { airport(it)?.let { a -> it to a } }.toMap()
-        return TripOverview(t, TripSummaries.of(t.flights.map { it.flight }, airports::get, now, t.stays, t.plans), airports)
+        return TripOverview(t, TripSummaries.of(t.flights.map { it.flight }, airports::get, now, t.stays), airports)
     }
 
     private suspend fun airport(code: String): Airport? {
@@ -136,18 +132,16 @@ class TripRepository @Inject constructor(
     suspend fun deleteStay(id: Long) {
         stayDao.delete(id)
         tracking.get().reschedule()
-        content.sweepFiles()
     }
 
     suspend fun rename(tripId: Long, name: String) = trips.rename(tripId, name.trim().ifEmpty { "Trip" })
 
-    /** Deletes the trip with its stays, plans, documents and list; its flights (and their documents) stay, ungrouped. */
+    /** Deletes the trip and its stays; its flights stay, ungrouped. */
     suspend fun delete(tripId: Long) {
         db.withTransaction {
             flightDao.clearTrip(tripId)
             trips.delete(tripId)
         }
         tracking.get().reschedule()
-        content.sweepFiles()
     }
 }

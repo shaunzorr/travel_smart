@@ -8,10 +8,8 @@ import dev.waypoint.core.data.repository.ManualFlightInput
 import dev.waypoint.core.data.repository.PastFlightInput
 import dev.waypoint.core.data.repository.ReferenceRepository
 import dev.waypoint.core.data.repository.SettingsRepository
-import dev.waypoint.core.data.repository.TripContentRepository
 import dev.waypoint.core.data.repository.TripRepository
 import dev.waypoint.core.model.Airport
-import dev.waypoint.core.model.StoredFile
 import dev.waypoint.data.ai.BookingExtractor
 import dev.waypoint.data.ai.ExtractResult
 import dev.waypoint.data.ai.ImagePrep
@@ -19,7 +17,9 @@ import dev.waypoint.data.ai.ImportPart
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 
 sealed interface ReadResult {
     data class Ready(val draft: ImportDraft) : ReadResult
@@ -27,32 +27,33 @@ sealed interface ReadResult {
 }
 
 /**
- * Share to Waypoint: copy what was shared into private storage, have Claude read it, map the
- * answer to checked drafts, and (after the user reviews) save it into a trip.
+ * Share to Waypoint: have Claude read what was shared, map the answer to checked drafts, and
+ * (after the user reviews) save the flights and stays into a trip. Shared files are read into
+ * memory for the request only; nothing is kept.
  */
 @Singleton
 class ImportRepository @Inject constructor(
+    @dagger.hilt.android.qualifiers.ApplicationContext private val context: android.content.Context,
     private val extractor: BookingExtractor,
     private val settings: SettingsRepository,
     private val reference: ReferenceRepository,
     private val flights: FlightRepository,
     private val trips: TripRepository,
-    private val content: TripContentRepository,
     private val clock: AppClock,
 ) {
-    /** Copies shared files in and asks Claude. Files are kept so the confirmation can be attached. */
+    /** Reads what was shared and asks Claude. */
     suspend fun read(uris: List<Uri>, text: String?): ReadResult {
         val key = settings.claudeKey() ?: return ReadResult.Failed("Add your Claude API key in Settings to import bookings.", needsKey = true)
-        val stored = mutableListOf<StoredFile>()
-        for (uri in uris.take(MAX_FILES)) {
-            content.importFile(uri).onSuccess { stored += it }.onFailure { return ReadResult.Failed(it.message ?: "Couldn't read a shared file") }
+        val files = try {
+            withContext(Dispatchers.IO) { uris.take(MAX_FILES).mapNotNull(::readShared) }
+        } catch (e: java.io.IOException) {
+            return ReadResult.Failed("Couldn't read a shared file")
+        } catch (e: SecurityException) {
+            return ReadResult.Failed("Waypoint wasn't given access to that file. Share it again.")
         }
         val parts = buildList {
             text?.trim()?.takeIf { it.isNotEmpty() }?.let { add(ImportPart.Text(it.take(MAX_TEXT))) }
-            stored.filter { it.isPdf || it.isImage || it.mimeType.startsWith("text/") }.forEach { f ->
-                val bytes = content.fileFor(f).readBytes()
-                add(if (f.isImage) ImagePrep.forClaude(bytes, f.mimeType, f.displayName) else ImportPart.File(bytes, f.mimeType, f.displayName))
-            }
+            files.forEach { f -> add(if (f.mimeType.startsWith("image/")) ImagePrep.forClaude(f.bytes, f.mimeType, f.name) else f) }
         }
         if (parts.isEmpty()) return ReadResult.Failed("Nothing readable was shared. Share an email, a PDF or a screenshot.")
         if (parts.sumOf { (it as? ImportPart.File)?.bytes?.size ?: 0 } > MAX_BYTES) return ReadResult.Failed("That's too much to send at once (over 20 MB). Share fewer pages.")
@@ -66,7 +67,7 @@ class ImportRepository @Inject constructor(
                 val airports: Map<String, Airport> = codes.mapNotNull { c -> reference.airport(c)?.let { c to it } }.toMap()
                 val draft = ImportMapper.map(r.itinerary, airports::get, clock.now(), clock.zone())
                 if (draft.isEmpty) return ReadResult.Failed(r.itinerary.notes ?: "No bookings found in what was shared.")
-                ReadResult.Ready(draft.copy(files = stored, suggestedTripId = suggestTrip(draft), costUsd = cost(r.inputTokens, r.outputTokens)))
+                ReadResult.Ready(draft.copy(suggestedTripId = suggestTrip(draft), costUsd = cost(r.inputTokens, r.outputTokens)))
             }
         }
     }
@@ -89,32 +90,17 @@ class ImportRepository @Inject constructor(
         }
         var added = 0; var merged = 0
         val problems = mutableListOf<String>()
-        val flightIds = mutableListOf<Long>()
         draft.flights.forEachIndexed { i, f ->
             if (i !in sel.flights) return@forEachIndexed
             val result = addFlight(f)
             if (result == null) { problems += "${f.label}: no times in the confirmation and no FlightAware key to look them up"; return@forEachIndexed }
             if (result.existed) merged++ else added++
-            flightIds += result.flightId
             // Never pull an already-saved flight out of another trip without asking.
             val current = flights.get(result.flightId)?.tripId
             if (current == null) trips.assign(result.flightId, tripId)
             else if (current != tripId) problems += "${f.label} was already in another trip; left it there"
         }
-        val stayIds = draft.stays.filterIndexed { i, _ -> i in sel.stays }.map { trips.saveStay(it.copy(tripId = tripId)) }.also { added += it.size }
-        val planIds = draft.plans.filterIndexed { i, _ -> i in sel.plans }.map { content.savePlan(it.copy(tripId = tripId)) }.also { added += it.size }
-
-        if (sel.keepDocument) {
-            val base = draft.document ?: dev.waypoint.core.model.TravelDocument(title = draft.tripName + " booking", createdAt = clock.now())
-            // A confirmation for exactly one thing lives with that thing; anything wider, with the trip.
-            val owner = when {
-                stayIds.size == 1 && flightIds.isEmpty() && planIds.isEmpty() -> base.copy(tripId = tripId, stayId = stayIds.single())
-                planIds.size == 1 && flightIds.isEmpty() && stayIds.isEmpty() -> base.copy(tripId = tripId, planId = planIds.single())
-                else -> base.copy(tripId = tripId)
-            }
-            if (draft.files.isEmpty()) content.saveDocument(owner)
-            else draft.files.forEachIndexed { i, f -> content.saveDocument(owner.copy(file = f, title = if (draft.files.size > 1) "${owner.title} (${i + 1})" else owner.title)) }
-        }
+        draft.stays.filterIndexed { i, _ -> i in sel.stays }.forEach { trips.saveStay(it.copy(tripId = tripId)); added++ }
         return ImportOutcome(tripId, added, merged, problems)
     }
 
@@ -139,6 +125,17 @@ class ImportRepository @Inject constructor(
 
     /** Claude Opus 5.5 list price: $4 / $20 per million input / output tokens. */
     private fun cost(input: Long, output: Long) = input * 4.0 / 1_000_000 + output * 20.0 / 1_000_000
+
+    /** One shared PDF, image or text file, read into memory (Claude's request limit applies). */
+    private fun readShared(uri: Uri): ImportPart.File? {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: return null
+        if (mime != "application/pdf" && !mime.startsWith("image/") && !mime.startsWith("text/")) return null
+        var name = "shared"
+        resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0)?.let { name = it } }
+        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return null
+        return ImportPart.File(bytes, mime, name)
+    }
 
     private companion object {
         const val MAX_FILES = 5

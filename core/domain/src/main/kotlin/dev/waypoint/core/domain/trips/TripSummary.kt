@@ -4,7 +4,6 @@ import dev.waypoint.core.domain.stats.StatsCalculator
 import dev.waypoint.core.model.Airport
 import dev.waypoint.core.model.AirportPoint
 import dev.waypoint.core.model.Flight
-import dev.waypoint.core.model.Plan
 import dev.waypoint.core.model.Stay
 import java.time.Duration
 import java.time.Instant
@@ -60,7 +59,6 @@ data class TripSummary(
     val gaps: List<TripGap>,
     val stays: Int = 0,
     val stayNights: Int = 0,
-    val plans: Int = 0,
 ) {
     val route: String get() = airportCodes.joinToString(" → ")
 }
@@ -77,12 +75,11 @@ object TripSummaries {
         airports: (String) -> Airport?,
         now: Instant = Instant.now(),
         stays: List<Stay> = emptyList(),
-        plans: List<Plan> = emptyList(),
     ): TripSummary {
         val ordered = legs.sortedWith(compareBy({ it.live.departure.best ?: it.localDepartureDate.atStartOfDay(it.origin.timeZone).toInstant() }, { it.id }))
         val flown = ordered.filter { !it.live.isCancelled }
         val sortedStays = stays.sortedBy { it.checkInAt }
-        if (flown.isEmpty() && sortedStays.isEmpty() && plans.isEmpty()) {
+        if (flown.isEmpty() && sortedStays.isEmpty()) {
             val phase = if (legs.isEmpty()) TripPhase.PLANNING else TripPhase.EMPTY
             return TripSummary(legs.size, legs.size, 0.0, Duration.ZERO, false, null, null, null, emptyList(), emptySet(), phase, null, emptyList())
         }
@@ -100,8 +97,8 @@ object TripSummaries {
         val last = flown.lastOrNull()
         val flightStart = flown.firstOrNull()?.localDepartureDate
         val flightEnd = last?.let { it.live.arrival.best?.atZone(it.destination.timeZone)?.toLocalDate() ?: it.localDepartureDate }
-        val start = listOfNotNull(flightStart, sortedStays.firstOrNull()?.checkIn, plans.minOfOrNull { it.startDate }).min()
-        val end = listOfNotNull(flightEnd, sortedStays.maxOfOrNull { it.checkOut }, plans.maxOfOrNull { it.lastDate }).max()
+        val start = listOfNotNull(flightStart, sortedStays.firstOrNull()?.checkIn).min()
+        val end = listOfNotNull(flightEnd, sortedStays.maxOfOrNull { it.checkOut }).max()
 
         return TripSummary(
             legs = ordered.size,
@@ -114,12 +111,11 @@ object TripSummaries {
             days = (ChronoUnit.DAYS.between(start, end) + 1).toInt().coerceAtLeast(1),
             airportCodes = route(flown),
             countryCodes = flown.flatMap { listOf(it.origin.code, it.destination.code) }.mapNotNull { airports(it)?.countryCode }.toSet(),
-            phase = phase(flown, sortedStays, plans, now),
+            phase = phase(flown, sortedStays, now),
             nextLegId = flown.firstOrNull { !departed(it, now) }?.id,
             gaps = flown.zipWithNext { a, b -> gap(a, b, sortedStays) },
             stays = sortedStays.size,
             stayNights = sortedStays.sumOf { it.nights },
-            plans = plans.size,
         )
     }
 
@@ -136,14 +132,13 @@ object TripSummaries {
     private fun departed(f: Flight, now: Instant): Boolean =
         f.isCompleted || f.live.hasDeparted || f.manualTakeoffAt != null || (f.live.departure.best?.isBefore(now) ?: f.isHistorical)
 
-    private fun phase(flown: List<Flight>, stays: List<Stay>, plans: List<Plan>, now: Instant): TripPhase {
+    private fun phase(flown: List<Flight>, stays: List<Stay>, now: Instant): TripPhase {
         val last = flown.lastOrNull()
         val flightsDone = last == null || last.isCompleted || last.live.hasLanded || (last.live.arrival.best?.isBefore(now) ?: last.isHistorical)
         val staysDone = stays.all { it.checkOutAt.isBefore(now) }
-        val plansDone = plans.all { (it.endAt ?: it.startAt).isBefore(now) }
-        val started = flown.any { departed(it, now) } || stays.any { !it.checkInAt.isAfter(now) } || plans.any { !it.startAt.isAfter(now) }
+        val started = flown.any { departed(it, now) } || stays.any { !it.checkInAt.isAfter(now) }
         return when {
-            flightsDone && staysDone && plansDone -> TripPhase.COMPLETED
+            flightsDone && staysDone -> TripPhase.COMPLETED
             started -> TripPhase.IN_PROGRESS
             else -> TripPhase.UPCOMING
         }

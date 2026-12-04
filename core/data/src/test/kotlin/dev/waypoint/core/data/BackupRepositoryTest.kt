@@ -20,13 +20,7 @@ import dev.waypoint.core.model.Flight
 import dev.waypoint.core.model.FlightIdent
 import dev.waypoint.core.model.FlightLiveData
 import dev.waypoint.core.model.FlightStatus
-import dev.waypoint.core.model.ChecklistItem
-import dev.waypoint.core.model.DocumentKind
-import dev.waypoint.core.model.Plan
-import dev.waypoint.core.model.PlanKind
 import dev.waypoint.core.model.Stay
-import dev.waypoint.core.model.StoredFile
-import dev.waypoint.core.model.TravelDocument
 import dev.waypoint.core.model.StayKind
 import java.time.LocalTime
 import java.time.Instant
@@ -78,16 +72,6 @@ class BackupRepositoryTest {
             ).toEntity(),
         )
 
-        source.planDao().insert(
-            Plan(tripId = tripId, kind = PlanKind.CAR_RENTAL, title = "Hertz", startDate = LocalDate.of(2026, 3, 11), timeZone = ZoneId.of("Asia/Manila"), createdAt = dep).toEntity(),
-        )
-        source.documentDao().insert(
-            TravelDocument(tripId = tripId, kind = DocumentKind.INSURANCE, title = "World Nomads", reference = "POL-77", phone = "+61 2 0000",
-                file = StoredFile("x.pdf", "policy.pdf", "application/pdf", 10), createdAt = dep).toEntity(),
-        )
-        source.documentDao().insert(TravelDocument(flightId = id, kind = DocumentKind.BOARDING_PASS, title = "BP", createdAt = dep).toEntity())
-        source.checklistDao().insertAll(listOf(ChecklistItem(tripId = tripId, text = "Adapter", section = "Tech").toEntity()))
-
         val bytes = repo(source).export("correct horse".toCharArray())
         val doc = (BackupCodec.decode(bytes, "correct horse".toCharArray()) as BackupCodec.DecodeResult.Ok).document
 
@@ -109,16 +93,6 @@ class BackupRepositoryTest {
         assertThat(stay.checkInTime).isEqualTo(LocalTime.of(16, 0))
         assertThat(stay.nights).isEqualTo(4)
 
-        assertThat(target.planDao().getAll().single().title).isEqualTo("Hertz")
-        val docs = target.documentDao().getAll().map { it.toModel() }
-        assertThat(docs).hasSize(2)
-        val insurance = docs.single { it.kind == DocumentKind.INSURANCE }
-        assertThat(insurance.reference).isEqualTo("POL-77")
-        assertThat(insurance.file).isNull()
-        assertThat(insurance.notes).contains("policy.pdf")
-        assertThat(docs.single { it.kind == DocumentKind.BOARDING_PASS }.flightId).isEqualTo(pr.id)
-        assertThat(target.checklistDao().getAll().single().text).isEqualTo("Adapter")
-
         val second = repo(target).restore(doc)
         assertThat(second.added).isEqualTo(0)
         assertThat(second.skippedDuplicates).isEqualTo(2)
@@ -126,8 +100,5 @@ class BackupRepositoryTest {
         assertThat(target.tripDao().getAll()).hasSize(1)
         assertThat(second.stays).isEqualTo(0)
         assertThat(target.stayDao().getAll()).hasSize(1)
-        assertThat(target.planDao().getAll()).hasSize(1)
-        assertThat(target.documentDao().getAll()).hasSize(2)
-        assertThat(target.checklistDao().getAll()).hasSize(1)
     }
 }

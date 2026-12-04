@@ -4,19 +4,4 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <uses-feature android:name="android.hardware.camera" android:required="false" />
-
-    <application>
-        <!-- Hands one document at a time to a viewer app (or the camera, to write a new photo).
-             Not exported; access is granted per-URI for the duration of that one intent. -->
-        <provider
-            android:name="dev.waypoint.core.ui.documents.DocumentFileProvider"
-            android:authorities="${applicationId}.documents"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/document_paths" />
-        </provider>
-    </application>
 </manifest>
