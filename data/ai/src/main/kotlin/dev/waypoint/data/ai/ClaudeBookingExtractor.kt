@@ -91,7 +91,9 @@ class ClaudeBookingExtractor internal constructor(private val baseUrl: String?) 
         } catch (e: ContentTooLargeException) {
             ExtractResult.Failed(ExtractResult.Reason.TOO_LARGE, "That's too large to send. Share fewer pages.")
         } catch (e: AnthropicServiceException) {
-            ExtractResult.Failed(ExtractResult.Reason.OTHER, "Claude returned an error (${e.statusCode()}).")
+            // Show the API's own explanation (e.g. "Schema is too complex"): a bare status code can't be acted on.
+            val detail = e.apiMessage().orElse(null)?.takeIf { it.isNotBlank() }
+            ExtractResult.Failed(ExtractResult.Reason.OTHER, "Claude returned an error (${e.statusCode()})" + (detail?.let { ": $it" } ?: "."))
         } catch (e: AnthropicIoException) {
             ExtractResult.Failed(ExtractResult.Reason.OFFLINE, "No connection. Imports need the internet.")
         }
@@ -114,7 +116,8 @@ class ClaudeBookingExtractor internal constructor(private val baseUrl: String?) 
                     "image/png" -> BetaBase64ImageSource.MediaType.IMAGE_PNG
                     "image/webp" -> BetaBase64ImageSource.MediaType.IMAGE_WEBP
                     "image/gif" -> BetaBase64ImageSource.MediaType.IMAGE_GIF
-                    else -> BetaBase64ImageSource.MediaType.IMAGE_JPEG
+                    "image/jpeg" -> BetaBase64ImageSource.MediaType.IMAGE_JPEG
+                    else -> return null // never mislabel (e.g. HEIC that couldn't be converted): the API rejects it
                 }
                 BetaContentBlockParam.ofImage(BetaBase64ImageSource.builder().data(b64).mediaType(type).build())
             }

@@ -44,7 +44,7 @@ class ClaudeBookingExtractorTest {
     """.trimIndent()
 
     @Test fun `sends Opus 5_5 with the schema, fallbacks and the file, and parses the reply`() = runBlocking<Unit> {
-        reply = message("""{"tripName":"Tokyo","flights":[],"stays":[{"kind":"HOTEL","name":"Gracery","address":null,"city":"Tokyo","timeZone":"Asia/Tokyo","checkIn":"2026-12-10","checkOut":"2026-12-17","checkInTime":"14:00","checkOutTime":"11:00","confirmation":"GR8812","phone":null}],"plans":[],"document":null,"notes":null}""")
+        reply = message("""{"tripName":"Tokyo","flights":[],"stays":[{"kind":"HOTEL","name":"Gracery","address":"","city":"Tokyo","timeZone":"Asia/Tokyo","checkIn":"2026-12-10","checkOut":"2026-12-17","checkInTime":"14:00","checkOutTime":"11:00","confirmation":"GR8812","phone":""}],"plans":[],"documents":[],"notes":""}""")
         val pdf = "%PDF-1.4 fake".toByteArray()
         val r = extractor.extract("sk-ant-api03-test", listOf(ImportPart.File(pdf, "application/pdf", "c.pdf"), ImportPart.Text("Fwd: your booking")), LocalDate.of(2026, 12, 1))
 
@@ -76,5 +76,9 @@ class ClaudeBookingExtractorTest {
         reply = """{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
         val r = extractor.extract("k", listOf(ImportPart.Text("x")), LocalDate.now())
         assertThat((r as ExtractResult.Failed).reason).isEqualTo(ExtractResult.Reason.BAD_KEY)
+        status = 400
+        reply = """{"type":"error","error":{"type":"invalid_request_error","message":"Schema is too complex for compilation"}}"""
+        val bad = extractor.extract("k", listOf(ImportPart.Text("x")), LocalDate.now()) as ExtractResult.Failed
+        assertThat(bad.message).contains("Schema is too complex")
     }
 }

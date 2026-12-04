@@ -30,7 +30,7 @@ object ImportMapper {
         // Zone for stays/plans with no usable zone: the city a flight lands in, else the last arrival, else the phone.
         val landings = flights.map { it.destination }
         fun zoneFor(declared: String?, city: String?): ZoneId =
-            declared?.let(ZoneResolver::resolve)
+            declared?.takeIf { it.isNotBlank() }?.let(ZoneResolver::resolve)
                 ?: city?.let { c -> landings.firstOrNull { it.displayCity.equals(c.trim(), ignoreCase = true) }?.timeZone }
                 ?: landings.lastOrNull()?.timeZone
                 ?: phoneZone
@@ -61,13 +61,13 @@ object ImportMapper {
                 phone = d.phone?.trim()?.ifEmpty { null }, expiresOn = date(d.expiresOn), createdAt = now,
             )
         }
-        val name = ex.tripName?.trim()?.ifEmpty { null }
+        val name = ex.tripName.text()
             ?: stays.firstOrNull()?.let { it.address?.substringAfterLast(',')?.trim() }
             ?: flights.firstOrNull()?.destination?.displayCity
             ?: plans.firstOrNull()?.title
             ?: document?.title
             ?: "Trip"
-        return ImportDraft(name, flights, stays, plans, document, notes = ex.notes?.trim()?.ifEmpty { null }, skipped = skipped)
+        return ImportDraft(name, flights, stays, plans, document, notes = ex.notes.text(), skipped = skipped)
     }
 
     private fun flight(f: ExtractedFlight, airports: (String) -> Airport?, skipped: MutableList<String>): DraftFlight? {
@@ -83,14 +83,18 @@ object ImportMapper {
         val arr = time(f.arrivalTime)?.let { t ->
             var a = arrDate.atTime(t).atZone(dest.timeZone).toInstant()
             // "Arrives 06:10" with no date after a late departure means the next day.
-            if (f.arrivalDate == null && dep != null && !a.isAfter(dep)) a = arrDate.plusDays(1).atTime(t).atZone(dest.timeZone).toInstant()
+            if (f.arrivalDate.isNullOrBlank() && dep != null && !a.isAfter(dep)) a = arrDate.plusDays(1).atTime(t).atZone(dest.timeZone).toInstant()
             a
         }
-        val booking = if (f.bookingReference != null || f.seat != null || f.cabin != null) {
-            Booking(flightId = 0, bookingReference = f.bookingReference?.trim()?.uppercase(), seat = f.seat?.trim()?.uppercase(), cabinClass = enumOr(f.cabin, CabinClass.UNKNOWN))
-        } else null
+        val ref = f.bookingReference.text()?.uppercase()
+        val seat = f.seat.text()?.uppercase()
+        val cabin = enumOr(f.cabin, CabinClass.UNKNOWN)
+        val booking = if (ref != null || seat != null || cabin != CabinClass.UNKNOWN) Booking(flightId = 0, bookingReference = ref, seat = seat, cabinClass = cabin) else null
         return DraftFlight(ident, date, origin.toPoint(), dest.toPoint(), dep, arr, booking)
     }
+
+    /** Claude leaves unknown text fields empty (see ItinerarySchema): blank means absent. */
+    private fun String?.text(): String? = this?.trim()?.ifEmpty { null }
 
     internal fun date(s: String?): LocalDate? = s?.let { runCatching { LocalDate.parse(it.trim()) }.getOrNull() }
     internal fun time(s: String?): LocalTime? = s?.let { runCatching { LocalTime.parse(it.trim()) }.getOrNull() }

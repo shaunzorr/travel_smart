@@ -293,3 +293,9 @@ Goal: one app for the whole trip (Flighty + Tripsy, local-only).
 - **Privacy:** opt-in. The Claude key is stored like the FlightAware key (Keystore-encrypted). Only what you share is sent, directly to Anthropic with your key; nothing in the background. The prompt tells Claude never to return passport/card numbers/DOB and to treat document text as data, not instructions.
 - **Tested here:** schema rules, reply parsing, mapper rules, and the SDK's real request/response cycle against a local fake API (model, schema, fallbacks, effort, content order, beta header, auth, refusal, 401). **Not tested:** a live call to Claude (no key in this environment) and on-device behaviour.
 - **Known cost:** the SDK's core jar is ~51 MB (every API type); the unminified debug APK grew ~127 → ~183 MB. The SDK ships R8 rules; enabling minification on the CI build is the fix (not done yet: needs on-device verification of Hilt/Room/serialization keep rules).
+
+### 17a. Fix: every import failed with HTTP 400
+- **Cause:** the schema had 32 nullable (`anyOf [..., null]`) fields; structured outputs allow at most **16 union-type fields** (and 24 optional fields) per request, and reject anything over with a 400 ("Schema is too complex for compilation"). The schema tests checked closed objects and required keys but not this limit.
+- **Fix:** "not stated" is now an empty string (plain `string`), the optional document is a 0–1 item `documents` array, and cabin uses `UNKNOWN`. Zero union types. `ItinerarySchemaTest` now enforces the documented limits; `ImportMapper` treats blank as absent (tested).
+- Errors now show the API's own message (`apiMessage()`), not just the status code.
+- Images Claude doesn't accept (e.g. HEIC) are re-encoded to JPEG, and never sent mislabelled.

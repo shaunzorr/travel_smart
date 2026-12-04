@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * What Claude read out of a confirmation, exactly as the schema in [ItinerarySchema] defines it.
- * Strings throughout (dates `yyyy-MM-dd`, times `HH:mm`, local to the place); the app validates
+ * Strings throughout (dates `yyyy-MM-dd`, times `HH:mm`, local to the place; empty = not stated); the app validates
  * and converts them, so a bad value drops one field, not the import.
  */
 @Serializable
@@ -13,10 +13,12 @@ data class ExtractedItinerary(
     val flights: List<ExtractedFlight> = emptyList(),
     val stays: List<ExtractedStay> = emptyList(),
     val plans: List<ExtractedPlan> = emptyList(),
-    val document: ExtractedDocument? = null,
+    val documents: List<ExtractedDocument> = emptyList(),
     /** Anything Claude had to assume or couldn't read, shown to the user before saving. */
     val notes: String? = null,
 ) {
+    /** The shared document's details, if Claude recognised one. */
+    val document: ExtractedDocument? get() = documents.firstOrNull()
     val isEmpty: Boolean get() = flights.isEmpty() && stays.isEmpty() && plans.isEmpty() && document == null
 }
 

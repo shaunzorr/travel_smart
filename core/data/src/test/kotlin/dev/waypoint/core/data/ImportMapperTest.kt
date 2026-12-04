@@ -38,6 +38,22 @@ class ImportMapperTest {
         assertThat(f.booking?.cabinClass).isEqualTo(CabinClass.BUSINESS)
     }
 
+    @Test fun `empty strings from Claude mean not stated`() {
+        val d = map(ExtractedItinerary(
+            tripName = "", notes = "",
+            flights = listOf(ExtractedFlight("PR", "428", "2026-12-10", "MNL", "NRT", "21:30", "", "02:40", "", "", "UNKNOWN")),
+            stays = listOf(ExtractedStay("HOTEL", "Gracery", address = "", city = "", timeZone = "", checkIn = "2026-12-11", checkOut = "2026-12-14", checkInTime = "", confirmation = "")),
+        ))
+        val f = d.flights.single()
+        assertThat(f.booking).isNull()
+        assertThat(f.arrival).isEqualTo(LocalDate.of(2026, 12, 11).atTime(2, 40).atZone(tyo).toInstant()) // blank arrival date: overnight rule still applies
+        val s = d.stays.single()
+        assertThat(s.address).isNull(); assertThat(s.confirmation).isNull(); assertThat(s.checkInTime).isNull()
+        assertThat(s.timeZone).isEqualTo(tyo) // blank zone falls back to the landing city
+        assertThat(d.notes).isNull()
+        assertThat(d.tripName).isEqualTo("Tokyo")
+    }
+
     @Test fun `bad items are skipped and listed, the rest survive`() {
         val d = map(ExtractedItinerary(
             flights = listOf(ExtractedFlight("XX", "1", "2026-12-10", "MNL", "QQQ"), ExtractedFlight("PR", "428", "2026-12-10", "MNL", "NRT")),

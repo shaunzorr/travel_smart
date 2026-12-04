@@ -10,12 +10,15 @@ import java.io.ByteArrayOutputStream
  */
 object ImagePrep {
     const val MAX_SIDE = 1600
+    private val ACCEPTED = setOf("image/jpeg", "image/png", "image/gif", "image/webp")
 
     fun forClaude(bytes: ByteArray, mimeType: String, name: String): ImportPart.File {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         val longest = maxOf(bounds.outWidth, bounds.outHeight)
-        if (longest <= MAX_SIDE && bytes.size < 3_500_000) return ImportPart.File(bytes, mimeType, name)
+        // Claude takes JPEG, PNG, GIF and WebP only: anything else (HEIC from many phone cameras) is re-encoded.
+        val accepted = mimeType in ACCEPTED
+        if (accepted && longest <= MAX_SIDE && bytes.size < 3_500_000) return ImportPart.File(bytes, mimeType, name)
         var sample = 1
         while (longest / (sample * 2) >= MAX_SIDE) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
