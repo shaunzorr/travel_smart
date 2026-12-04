@@ -14,6 +14,8 @@ data class AppSettings(
     /** Real airline logos fetched from a public CDN; off = offline monogram badges. */
     val showAirlineLogos: Boolean = true,
     val hasApiKey: Boolean = false,
+    /** A Claude API key is saved: booking import (share to Waypoint) is on. */
+    val hasClaudeKey: Boolean = false,
     val reminders: ReminderSettings = ReminderSettings(),
     /** Which notification kinds are on (Settings → Notifications). */
     val notifications: NotificationSettings = NotificationSettings(),

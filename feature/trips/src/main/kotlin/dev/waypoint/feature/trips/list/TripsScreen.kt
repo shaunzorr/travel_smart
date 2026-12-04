@@ -44,19 +44,26 @@ import dev.waypoint.core.designsystem.theme.Spacing
 import dev.waypoint.core.designsystem.theme.WaypointTheme
 import dev.waypoint.core.domain.trips.TripPhase
 import dev.waypoint.feature.trips.components.FlightPickerSheet
+import dev.waypoint.feature.trips.components.ImportBookingAction
 import dev.waypoint.feature.trips.components.TripFormat
 import java.time.LocalDate
 
 @Composable
-internal fun TripsRoute(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, vm: TripsViewModel = hiltViewModel()) {
+internal fun TripsRoute(onBack: () -> Unit, onOpenTrip: (Long) -> Unit, onImport: (List<String>, String?) -> Unit, vm: TripsViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(vm) { vm.created.collect(onOpenTrip) }
-    TripsScreen(state, onBack, onOpenTrip, vm::create)
+    TripsScreen(state, onBack, onOpenTrip, vm::create, onImport)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun TripsScreen(state: TripsUiState, onBack: () -> Unit, onOpenTrip: (Long) -> Unit, onCreate: (String, List<Long>) -> Unit) {
+internal fun TripsScreen(
+    state: TripsUiState,
+    onBack: () -> Unit,
+    onOpenTrip: (Long) -> Unit,
+    onCreate: (String, List<Long>) -> Unit,
+    onImport: (List<String>, String?) -> Unit = { _, _ -> },
+) {
     var creating by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         containerColor = WaypointTheme.colors.background,
@@ -64,6 +71,7 @@ internal fun TripsScreen(state: TripsUiState, onBack: () -> Unit, onOpenTrip: (L
             TopAppBar(
                 title = { Text("Trips") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
+                actions = { if (state.canImport) ImportBookingAction(onImport) },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = WaypointTheme.colors.background),
             )
         },

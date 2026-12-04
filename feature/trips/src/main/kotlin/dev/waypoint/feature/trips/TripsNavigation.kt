@@ -40,10 +40,12 @@ class TripsNavigator(
     val editStay: (tripId: Long, stayId: Long) -> Unit,
     val editPlan: (tripId: Long, planId: Long) -> Unit,
     val editDocument: (DocumentEditDestination) -> Unit,
+    /** Hand picked files / pasted text to the importer (Claude reads them). */
+    val importBooking: (uris: List<String>, text: String?) -> Unit,
 )
 
 fun NavGraphBuilder.tripsScreens(nav: TripsNavigator) {
-    composable<TripsDestination> { TripsRoute(onBack = nav.back, onOpenTrip = nav.openTrip) }
+    composable<TripsDestination> { TripsRoute(onBack = nav.back, onOpenTrip = nav.openTrip, onImport = nav.importBooking) }
     composable<TripDetailDestination> { TripDetailRoute(nav) }
     composable<StayEditDestination> { StayEditRoute(onDone = nav.back) }
     composable<PlanEditDestination> { PlanEditRoute(onDone = nav.back) }

@@ -11,5 +11,7 @@ interface ApiKeyStore {
 
     companion object {
         const val AEROAPI = "aeroapi"
+        /** The user's own Claude API key, for booking import. */
+        const val ANTHROPIC = "anthropic"
     }
 }

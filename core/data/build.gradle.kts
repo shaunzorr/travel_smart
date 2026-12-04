@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":core:datastore"))
     implementation(project(":data:providers"))
     implementation(project(":data:weather"))
+    api(project(":data:ai"))
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime) // withTransaction for atomic restore
     implementation(libs.room.ktx)

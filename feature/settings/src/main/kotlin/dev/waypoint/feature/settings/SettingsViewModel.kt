@@ -57,6 +57,9 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun saveClaudeKey(key: String) = viewModelScope.launch { if (key.isNotBlank()) repo.setClaudeKey(key) }
+    fun clearClaudeKey() = viewModelScope.launch { repo.clearClaudeKey() }
+
     fun saveApiKey(key: String) = viewModelScope.launch {
         if (key.isBlank()) return@launch
         repo.setApiKey(key)

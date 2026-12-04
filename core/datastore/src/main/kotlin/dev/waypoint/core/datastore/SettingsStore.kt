@@ -49,7 +49,8 @@ class SettingsStore @Inject constructor(
     val settings: Flow<AppSettings> = combine(
         dataStore.data.map(::fromPrefs),
         apiKeys.observeHasKey(ApiKeyStore.AEROAPI),
-    ) { s, hasKey -> s.copy(hasApiKey = hasKey) }
+        apiKeys.observeHasKey(ApiKeyStore.ANTHROPIC),
+    ) { s, hasKey, hasClaude -> s.copy(hasApiKey = hasKey, hasClaudeKey = hasClaude) }
 
     suspend fun current(): AppSettings = settings.first()
 

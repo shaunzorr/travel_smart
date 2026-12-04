@@ -99,6 +99,7 @@ private fun SettingsScreen(state: SettingsUiState, vm: SettingsViewModel, onBack
             verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             ApiKeySection(state, vm)
+            ClaudeSection(state.settings.hasClaudeKey, vm::saveClaudeKey, vm::clearClaudeKey)
             BudgetSection(state, vm)
             HomeSection(state, vm)
             NotificationsEntry(state, onOpenNotifications)

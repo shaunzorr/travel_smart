@@ -28,6 +28,8 @@ data class TripsUiState(
     val choices: List<FlightChoice> = emptyList(),
     val useMiles: Boolean = false,
     val today: LocalDate = LocalDate.now(),
+    /** A Claude key is saved, so importing from a confirmation works. */
+    val canImport: Boolean = false,
 )
 
 @HiltViewModel
@@ -47,6 +49,7 @@ class TripsViewModel @Inject constructor(
             choices = FlightChoices.build(all, overviews.associate { it.id to it.name }, now),
             useMiles = s.useMiles,
             today = LocalDate.now(),
+            canImport = s.hasClaudeKey,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripsUiState())
 

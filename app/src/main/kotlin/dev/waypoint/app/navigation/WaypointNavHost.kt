@@ -21,6 +21,8 @@ import dev.waypoint.feature.scan.ScanDestination
 import dev.waypoint.feature.scan.scanScreen
 import dev.waypoint.feature.stats.statsScreen
 import dev.waypoint.feature.flights.navigation.flightsScreens
+import dev.waypoint.feature.importer.ImportDestination
+import dev.waypoint.feature.importer.importScreen
 import dev.waypoint.feature.settings.NotificationsDestination
 import dev.waypoint.feature.settings.SettingsDestination
 import dev.waypoint.feature.settings.settingsScreen
@@ -44,6 +46,7 @@ fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
             when (it) {
                 is DeepLink.Flight -> nav.navigate(FlightDetailDestination(it.id)) { launchSingleTop = true }
                 is DeepLink.Trip -> nav.navigate(TripDetailDestination(it.id)) { launchSingleTop = true }
+                is DeepLink.Shared -> nav.navigate(ImportDestination(it.uris, it.text))
             }
             pendingLink.value = null
         }
@@ -108,7 +111,13 @@ fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
                 editStay = { trip, stay -> nav.navigate(StayEditDestination(trip, stay)) },
                 editPlan = { trip, plan -> nav.navigate(PlanEditDestination(trip, plan)) },
                 editDocument = { nav.navigate(it) },
+                importBooking = { uris, text -> nav.navigate(ImportDestination(uris, text)) },
             ),
+        )
+        importScreen(
+            onBack = { nav.popBackStack() },
+            onDone = { tripId -> nav.navigate(TripDetailDestination(tripId)) { popUpTo(HomeDestination) } },
+            onOpenSettings = { nav.navigate(SettingsDestination) { launchSingleTop = true } },
         )
         settingsScreen(
             onBack = { nav.popBackStack() },

@@ -35,6 +35,10 @@ class SettingsRepository @Inject constructor(
     suspend fun setApiKey(key: String) = keys.set(ApiKeyStore.AEROAPI, key)
     suspend fun clearApiKey() = keys.clear(ApiKeyStore.AEROAPI)
 
+    suspend fun claudeKey(): String? = keys.get(ApiKeyStore.ANTHROPIC)
+    suspend fun setClaudeKey(key: String) = keys.set(ApiKeyStore.ANTHROPIC, key.trim())
+    suspend fun clearClaudeKey() = keys.clear(ApiKeyStore.ANTHROPIC)
+
     suspend fun setBudget(usd: Double) = store.setMonthlyBudget(usd)
     suspend fun setDelayThreshold(min: Int) = store.setDelayThreshold(min)
     suspend fun setTurnaround(min: Int) = store.setTurnaround(min)
