@@ -3,14 +3,13 @@ package dev.waypoint.data.providers.aeroapi
 /**
  * AeroAPI v4 per-result-set fees (1 result set = up to 15 records; we always request one page).
  *
- * UNVERIFIED: these figures are from FlightAware's published fee table as remembered at
- * build time; the docs host was not reachable from the build environment. Check
- * https://www.flightaware.com/aeroapi/portal/resources and update here — this is the single
- * place costs are defined, and the budget maths follows automatically.
+ * Checked against a real AeroAPI bill (Dec 2026): /flights/{ident} 653 calls = $3.26 ($0.005),
+ * /schedules 669 calls = $13.38 ($0.02). History is still unverified. This is the single place
+ * costs are defined; the budget maths follows automatically.
  */
 object AeroApiCosts {
     const val FLIGHTS_BY_IDENT = 0.005
-    const val SCHEDULES = 0.005
+    const val SCHEDULES = 0.02
 
     /** Historical flights (> 10 days ago). Noticeably pricier than live lookups — UNVERIFIED as above. */
     const val HISTORY = 0.025

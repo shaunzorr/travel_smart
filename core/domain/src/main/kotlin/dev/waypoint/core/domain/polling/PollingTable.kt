@@ -14,8 +14,10 @@ object PollingTable {
     data class Row(val phase: PollPhase, val startsAt: Duration?, val interval: Duration)
 
     val rows: List<Row> = listOf(
-        Row(PollPhase.FAR, startsAt = null, interval = Duration.ofHours(24)),          // > 7 days out
-        Row(PollPhase.WEEK, startsAt = Duration.ofDays(7), interval = Duration.ofHours(12)), // 7d → 24h
+        // Far-out checks use the schedules lookup, 4x the price of a live one, and schedules rarely
+        // change: weekly beyond 7 days, daily inside it. (Daily/12-hourly cost ~$13 in 9 days.)
+        Row(PollPhase.FAR, startsAt = null, interval = Duration.ofDays(7)),             // > 7 days out
+        Row(PollPhase.WEEK, startsAt = Duration.ofDays(7), interval = Duration.ofHours(24)), // 7d → 24h
         Row(PollPhase.DAY, startsAt = Duration.ofHours(24), interval = Duration.ofMinutes(60)), // 24h → 4h
         Row(PollPhase.LIVE, startsAt = Duration.ofHours(4), interval = Duration.ofMinutes(10)), // 4h → departure
     )

@@ -44,9 +44,9 @@ class PollingPlannerTest {
     private fun decide(s: TrackingState, now: Instant, b: BudgetLevel = NORMAL) = PollingPlanner.decide(s, now, b)
 
     @Test fun `table rows match the brief`() {
-        assertThat(PollingTable.rowFor(Duration.ofDays(10)).interval).isEqualTo(h(24))
-        assertThat(PollingTable.rowFor(Duration.ofDays(7)).interval).isEqualTo(h(12))
-        assertThat(PollingTable.rowFor(h(30)).interval).isEqualTo(h(12))
+        assertThat(PollingTable.rowFor(Duration.ofDays(10)).interval).isEqualTo(Duration.ofDays(7))
+        assertThat(PollingTable.rowFor(Duration.ofDays(7)).interval).isEqualTo(h(24))
+        assertThat(PollingTable.rowFor(h(30)).interval).isEqualTo(h(24))
         assertThat(PollingTable.rowFor(h(24)).interval).isEqualTo(h(1))
         assertThat(PollingTable.rowFor(h(5)).interval).isEqualTo(h(1))
         assertThat(PollingTable.rowFor(h(4)).phase).isEqualTo(PollPhase.LIVE)
@@ -63,10 +63,10 @@ class PollingPlannerTest {
         assertThat(d.includeInbound).isFalse()
     }
 
-    @Test fun `far out polls daily`() {
+    @Test fun `far out polls weekly`() {
         val now = dep - Duration.ofDays(20)
         val d = decide(state(lastPolled = now), now)
-        assertThat(d.at).isEqualTo(now + h(24))
+        assertThat(d.at).isEqualTo(now + Duration.ofDays(7))
     }
 
     @Test fun `daily poll is pulled forward to the 7 day boundary`() {
@@ -76,17 +76,17 @@ class PollingPlannerTest {
         assertThat(d.phase).isEqualTo(PollPhase.WEEK)
     }
 
-    @Test fun `week phase polls every 12h`() {
+    @Test fun `week phase polls daily`() {
         val now = dep - Duration.ofDays(5)
-        assertThat(decide(state(lastPolled = now), now).at).isEqualTo(now + h(12))
+        assertThat(decide(state(lastPolled = now), now).at).isEqualTo(now + h(24))
     }
 
     @Test fun `switches to live status data inside 48h`() {
         val now = dep - h(40)
         val d = decide(state(lastPolled = now), now)
-        assertThat(d.at).isEqualTo(now + h(12))
+        assertThat(d.at).isEqualTo(dep - h(24)) // daily interval, pulled forward to the hourly phase
         assertThat(d.data).isEqualTo(PollData.LIVE_STATUS)
-        assertThat(d.includeInbound).isFalse()
+        assertThat(d.includeInbound).isTrue() // that poll is 24 h out, where inbound tracking starts
     }
 
     @Test fun `day phase polls hourly with inbound`() {
@@ -235,6 +235,14 @@ class PollingPlannerTest {
         assertThat(PollingPlanner.shouldPollOnAppOpen(state(cancelled = true), now, NORMAL)).isFalse()
     }
 
+    @Test fun `app open never refreshes flights still on schedule data`() {
+        val now = dep - Duration.ofDays(10)
+        assertThat(PollingPlanner.shouldPollOnAppOpen(state(lastPolled = now - h(30)), now, NORMAL)).isFalse()
+        assertThat(PollingPlanner.shouldPollOnAppOpen(state(), now, NORMAL)).isFalse()
+        val soon = dep - h(30)
+        assertThat(PollingPlanner.shouldPollOnAppOpen(state(lastPolled = soon - h(2)), soon, NORMAL)).isTrue()
+    }
+
     @Test fun `manual refresh is debounced`() {
         val now = dep - h(10)
         assertThat(PollingPlanner.shouldHonourManualRefresh(state(lastPolled = now - Duration.ofSeconds(30)), now, NORMAL)).isFalse()
@@ -258,8 +266,8 @@ class PollingPlannerTest {
             if (d.mode == PollMode.CATCH_UP) catchUp = now
             last = now
         }
-        // 14 daily + ~12 twice-daily + 20 hourly + ~27 live + catch-up + 6 belt polls ≈ 80
-        assertThat(calls).isIn(com.google.common.collect.Range.closed(70, 90))
+        // 2 weekly + ~6 daily + 20 hourly + ~27 live + catch-up + 6 belt polls ≈ 60 (was ≈ 80)
+        assertThat(calls).isIn(com.google.common.collect.Range.closed(55, 66))
         assertThat(inboundCalls).isIn(com.google.common.collect.Range.closed(30, 45))
     }
 }

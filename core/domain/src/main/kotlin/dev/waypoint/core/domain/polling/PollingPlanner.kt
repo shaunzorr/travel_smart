@@ -168,7 +168,11 @@ object PollingPlanner {
     /** App-open / foreground refresh rule. */
     fun shouldPollOnAppOpen(state: TrackingState, now: Instant, budget: BudgetLevel): Boolean {
         if (budget == BudgetLevel.EXHAUSTED) return false
-        if (decide(state, now, budget).mode == PollMode.NONE) return false
+        val decision = decide(state, now, budget)
+        if (decision.mode == PollMode.NONE) return false
+        // Opening the app is for live news (gate, delay). Flights still on schedule data (> 48 h out)
+        // wait for their weekly/daily check: refreshing them on every open was most of a $16 bill.
+        if (decision.data == PollData.SCHEDULE) return false
         val last = state.lastPolledAt ?: return true
         return Duration.between(last, now) > PollingTable.APP_OPEN_MIN_AGE
     }

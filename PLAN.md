@@ -308,3 +308,9 @@ Removed at the user's request (they won't use them). Supersedes §16 and the doc
 - **Flight screen:** Documents card removed.
 - **Share to Waypoint:** now flights and stays only. Claude's schema has just those (3 objects, still zero union types); shared files are read into memory for the request and never stored; nothing is attached to the trip.
 - **Backup:** export no longer has plans/documents/checklists; older format-3 files still restore (unknown keys are ignored), those parts are skipped.
+
+## 19. Fix: AeroAPI overspend ($16.64 in 9 days)
+From the user's AeroAPI usage page (Dec 1–9): `/flights/{ident}` 653 calls = $3.26; `/schedules` 669 calls = **$13.38**.
+- **Wrong price:** schedules cost **$0.02** per call, not the assumed $0.005 (marked UNVERIFIED). The budget guard therefore saw ~¼ of the real spend and never throttled. Fixed in `AeroApiCosts` (now checked against the bill).
+- **App-open refresh:** every foregrounding re-polled every tracked flight older than 5 min, including far-future ones on the 4× schedule lookup: ~75 schedule calls a day. Now opening the app only refreshes flights within 48 h (live status); schedule-data flights wait for their own slot (tested).
+- **Far-out cadence:** > 7 days out weekly (was daily); 7 days → 24 h daily (was 12-hourly). One flight's full lifecycle ≈ 60 calls (was ≈ 80), almost all of them the cheap live lookup in the final day.
