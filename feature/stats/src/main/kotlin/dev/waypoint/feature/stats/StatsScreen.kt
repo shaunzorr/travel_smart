@@ -103,7 +103,7 @@ private fun StatsScreen(state: StatsUiState, vm: StatsViewModel, onBack: () -> U
                     Icons.Rounded.Insights,
                     "No completed flights in this range",
                     "Stats build from flights you've taken. Log past flights to fill in your history.",
-                    action = { TextButton(onClick = onOpenLogbook) { Text("Open logbook") } },
+                    action = { TextButton(onClick = onOpenLogbook) { Text("Open history") } },
                 )
             } else {
                 val recapYear = if (state.preset == RangePreset.LAST_YEAR) java.time.LocalDate.now().year - 1 else java.time.LocalDate.now().year

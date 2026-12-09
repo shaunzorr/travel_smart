@@ -75,7 +75,7 @@ internal fun HomeScreen(
                 actions = {
                     IconButton(onClick = onOpenTrips) { Icon(Icons.Rounded.Luggage, contentDescription = "Trips") }
                     IconButton(onClick = onOpenStats) { Icon(Icons.Rounded.Insights, contentDescription = "Stats") }
-                    IconButton(onClick = onOpenLogbook) { Icon(Icons.Rounded.History, contentDescription = "Logbook") }
+                    IconButton(onClick = onOpenLogbook) { Icon(Icons.Rounded.History, contentDescription = "History") }
                     IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, contentDescription = "Settings") }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = WaypointTheme.colors.background),
@@ -94,7 +94,7 @@ internal fun HomeScreen(
             onRefresh = { haptics.tick(); onRefresh() },
             modifier = Modifier.padding(padding).fillMaxSize(),
         ) {
-            if (!state.loading && state.upcoming.isEmpty() && state.recent.isEmpty()) {
+            if (!state.loading && state.upcoming.isEmpty() && state.recent.isEmpty() && state.pastCount == 0) {
                 EmptyState(
                     icon = Icons.Rounded.FlightTakeoff,
                     title = "No flights yet",
@@ -126,10 +126,22 @@ internal fun HomeScreen(
                 items(state.upcoming, key = { it.flight.id }) { item ->
                     FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, modifier = Modifier.animateItem(), context = state.context[item.flight.id], showLogo = state.showLogos, airlineName = state.airlineNames[item.flight.id])
                 }
+                if (state.upcoming.isEmpty() && state.recent.isEmpty()) {
+                    item(key = "none-upcoming") {
+                        Text("No upcoming flights.", style = MaterialTheme.typography.bodyLarge, color = WaypointTheme.colors.textSecondary, modifier = Modifier.padding(top = Spacing.lg))
+                    }
+                }
                 if (state.recent.isNotEmpty()) {
-                    item(key = "recent-header") { Overline("Recent", modifier = Modifier.padding(top = Spacing.lg)) }
+                    item(key = "recent-header") { Overline("Landed", modifier = Modifier.padding(top = Spacing.lg)) }
                     items(state.recent, key = { "r" + it.flight.id }) { item ->
                         FlightCard(item, times, onClick = { onOpenFlight(item.flight.id) }, compact = true, modifier = Modifier.animateItem(), showLogo = state.showLogos, airlineName = state.airlineNames[item.flight.id])
+                    }
+                }
+                if (state.pastCount > 0) {
+                    item(key = "history-link") {
+                        TextButton(onClick = onOpenLogbook, modifier = Modifier.padding(top = Spacing.sm)) {
+                            Text(if (state.pastCount == 1) "1 past flight in History ›" else "${state.pastCount} past flights in History ›")
+                        }
                     }
                 }
             }

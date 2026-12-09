@@ -48,11 +48,12 @@ internal fun LogbookRoute(onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onAd
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LogbookScreen(state: LogbookUiState, onBack: () -> Unit, onOpenFlight: (Long) -> Unit, onAddPast: () -> Unit) {
+    val times = dev.waypoint.core.ui.rememberTimeDisplay(state.use24Hour, state.homeZone)
     Scaffold(
         containerColor = WaypointTheme.colors.background,
         topBar = {
             TopAppBar(
-                title = { Text("Logbook") },
+                title = { Text("History") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back") } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = WaypointTheme.colors.background),
             )
@@ -61,48 +62,25 @@ internal fun LogbookScreen(state: LogbookUiState, onBack: () -> Unit, onOpenFlig
             ExtendedFloatingActionButton(onClick = onAddPast, icon = { Icon(Icons.Rounded.Add, null) }, text = { Text("Log past flight") })
         },
     ) { padding ->
-        if (!state.loading && state.byYear.isEmpty()) {
+        if (!state.loading && state.years.isEmpty()) {
             EmptyState(Icons.Rounded.History, "No past flights yet", "Log flights you've already taken to build up your stats. Manual entry is free.", Modifier.padding(padding))
             return@Scaffold
         }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(start = Spacing.screenGutter, end = Spacing.screenGutter, bottom = 96.dp)) {
-            state.byYear.forEach { (year, flights) ->
-                item(key = "y$year") {
-                    Row(Modifier.fillMaxWidth().padding(top = Spacing.lg, bottom = Spacing.sm), verticalAlignment = Alignment.Bottom) {
-                        Text("$year", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-                        Overline("${flights.size} flight" + if (flights.size == 1) "" else "s")
+            state.years.forEach { y ->
+                item(key = "y${y.year}") {
+                    Row(Modifier.fillMaxWidth().padding(top = Spacing.lg, bottom = Spacing.xs), verticalAlignment = Alignment.Bottom) {
+                        Text("${y.year}", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                        Overline(
+                            listOf(
+                                "${y.entries.size} flight" + if (y.entries.size == 1) "" else "s",
+                                y.distanceKm.takeIf { it > 0 }?.let { distance(it, state.useMiles) },
+                            ).filterNotNull().joinToString(" · "),
+                        )
                     }
                 }
-                items(flights, key = { it.flight.id }) { item -> LogRow(item) { onOpenFlight(item.flight.id) } }
+                items(y.entries, key = { it.item.flight.id }) { e -> LogRow(e, times, state.useMiles) { onOpenFlight(e.item.flight.id) } }
             }
         }
-    }
-}
-
-private val DAY = DateTimeFormatter.ofPattern("d MMM")
-
-@Composable
-private fun LogRow(item: FlightWithBooking, onClick: () -> Unit) {
-    val f = item.flight
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().padding(vertical = Spacing.md), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            // Fixed width so every route lines up regardless of "8 Aug" vs "28 Nov".
-            Text(f.localDepartureDate.format(DAY), style = MaterialTheme.typography.bodyMedium, color = WaypointTheme.colors.textSecondary, maxLines = 1, modifier = Modifier.width(56.dp))
-            Column(Modifier.weight(1f)) {
-                Text("${f.origin.code} → ${f.destination.code}", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${f.origin.displayCity} → ${f.destination.displayCity}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = WaypointTheme.colors.textTertiary,
-                    maxLines = 1,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                )
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(f.ident?.display ?: "—", style = MaterialTheme.typography.bodyMedium)
-                Text(listOfNotNull(f.live.aircraftType, item.booking?.seat).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = WaypointTheme.colors.textTertiary)
-            }
-        }
-        HorizontalDivider(color = WaypointTheme.colors.outline)
     }
 }

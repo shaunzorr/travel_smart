@@ -12,6 +12,7 @@ import dev.waypoint.core.common.time.Countdown
 import dev.waypoint.core.data.repository.TripRepository
 import dev.waypoint.core.data.repository.TripWithFlights
 import dev.waypoint.core.domain.budget.BudgetLevel
+import dev.waypoint.core.domain.home.HomeSections
 import dev.waypoint.core.domain.trips.Connections
 import dev.waypoint.core.model.FlightWithBooking
 import java.time.Duration
@@ -28,7 +29,10 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val loading: Boolean = true,
     val upcoming: List<FlightWithBooking> = emptyList(),
+    /** Landed or cancelled in the last 24 h. */
     val recent: List<FlightWithBooking> = emptyList(),
+    /** Older flights, shown only as a link to History. */
+    val pastCount: Int = 0,
     val hasApiKey: Boolean = true,
     val budgetLevel: BudgetLevel = BudgetLevel.NORMAL,
     val use24Hour: Boolean = false,
@@ -69,13 +73,14 @@ class HomeViewModel @Inject constructor(
         usage.observeBudget(),
         combine(refreshing, tripRepo.observeTrips()) { r, t -> r to t },
     ) { all, s, profile, budget, (isRefreshing, trips) ->
-        val now = Instant.now()
-        val tracked = all.filterNot { it.flight.isHistorical } // logged history lives in the logbook
-        val (done, active) = tracked.partition { isFinished(it, now) }
+        val split = HomeSections.split(all, Instant.now()) { it.flight }
+        val active = split.upcoming
+        val done = split.recent
         HomeUiState(
             loading = false,
-            upcoming = active.sortedBy { it.flight.live.departure.best },
-            recent = done.sortedByDescending { it.flight.live.departure.best }.take(RECENT_LIMIT),
+            upcoming = active,
+            recent = done,
+            pastCount = split.pastCount,
             hasApiKey = s.hasApiKey,
             budgetLevel = budget.level,
             use24Hour = s.use24HourClock,
@@ -124,18 +129,5 @@ class HomeViewModel @Inject constructor(
             }
         }
         return out
-    }
-
-    private fun isFinished(item: FlightWithBooking, now: Instant): Boolean {
-        val live = item.flight.live
-        if (live.isCancelled) return (live.departure.scheduled ?: now).isBefore(now)
-        val arrival = live.arrival.best ?: return false
-        return live.hasLanded && arrival.plus(KEEP_ON_HOME_AFTER_ARRIVAL).isBefore(now) ||
-            arrival.plus(Duration.ofHours(12)).isBefore(now)
-    }
-
-    private companion object {
-        val KEEP_ON_HOME_AFTER_ARRIVAL: Duration = Duration.ofHours(3)
-        const val RECENT_LIMIT = 5
     }
 }
