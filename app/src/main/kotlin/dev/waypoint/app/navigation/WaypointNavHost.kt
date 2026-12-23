@@ -15,6 +15,7 @@ import dev.waypoint.feature.addflight.addFlightScreen
 import dev.waypoint.feature.flights.navigation.FlightDetailDestination
 import dev.waypoint.feature.flights.navigation.HomeDestination
 import dev.waypoint.feature.flights.navigation.LogbookDestination
+import dev.waypoint.feature.flights.navigation.PassportDestination
 import dev.waypoint.feature.stats.RecapDestination
 import dev.waypoint.feature.stats.StatsDestination
 import dev.waypoint.feature.scan.ScanDestination
@@ -66,6 +67,7 @@ fun WaypointNavHost(pendingLink: MutableStateFlow<DeepLink?>) {
             onOpenStats = { nav.navigate(StatsDestination) { launchSingleTop = true } },
             onOpenTrips = { nav.navigate(TripsDestination) { launchSingleTop = true } },
             detailLinks = FlightDetailLinks(openTrip = { nav.navigate(TripDetailDestination(it)) }),
+            onOpenPassport = { nav.navigate(PassportDestination) { launchSingleTop = true } },
             onBack = { nav.popBackStack() },
         )
         statsScreen(

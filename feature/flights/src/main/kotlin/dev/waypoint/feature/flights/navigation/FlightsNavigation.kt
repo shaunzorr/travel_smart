@@ -15,6 +15,8 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object LogbookDestination
 
+@Serializable data object PassportDestination
+
 fun NavGraphBuilder.flightsScreens(
     onAddFlight: () -> Unit,
     onAddPastFlight: () -> Unit,
@@ -24,14 +26,16 @@ fun NavGraphBuilder.flightsScreens(
     onOpenStats: () -> Unit,
     onOpenTrips: () -> Unit,
     detailLinks: dev.waypoint.feature.flights.detail.FlightDetailLinks,
+    onOpenPassport: () -> Unit,
     onBack: () -> Unit,
 ) {
     composable<HomeDestination> {
         HomeRoute(onAddFlight = onAddFlight, onOpenSettings = onOpenSettings, onOpenFlight = onOpenFlight, onOpenLogbook = onOpenLogbook, onOpenStats = onOpenStats, onOpenTrips = onOpenTrips)
     }
     composable<LogbookDestination> {
-        LogbookRoute(onBack = onBack, onOpenFlight = onOpenFlight, onAddPast = onAddPastFlight)
+        LogbookRoute(onBack = onBack, onOpenFlight = onOpenFlight, onAddPast = onAddPastFlight, onOpenPassport = onOpenPassport)
     }
+    composable<PassportDestination> { dev.waypoint.feature.flights.passport.PassportRoute(onBack = onBack) }
     composable<FlightDetailDestination> { entry ->
         val dest = entry.toRoute<FlightDetailDestination>()
         FlightDetailRoute(flightId = dest.flightId, notice = dest.notice, onBack = onBack, links = detailLinks)
